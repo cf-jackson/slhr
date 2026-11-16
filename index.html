@@ -562,9 +562,9 @@
                 <th>下班2</th>
                 <th>合計</th>
                 <th>加班時數</th>
-                <th>1倍時數</th>
                 <th>1.34倍時數</th>
                 <th>1.67倍時數</th>
+                <th>1倍時數</th>
                 <th>加班倍數後</th>
                 <th>月加班累計(含休假日)</th>
                 <th>月加班累計(不含休假日)</th>
@@ -1520,9 +1520,9 @@
             <td>${escapeHtml(day.end2 || "")}</td>
             <td class="hours">${formatDayTotalHours(day)}</td>
             <td class="overtime-cell">${day.overtimeHours ? formatHours(day.overtimeHours) : ""}</td>
-            ${tierCell(day.overtimeTiers?.x1)}
             ${tierCell(day.overtimeTiers?.x134)}
             ${tierCell(day.overtimeTiers?.x167)}
+            ${tierCell(day.overtimeTiers?.x1)}
             <td class="overtime-cell">${day.overtimeMultiplied ? formatHours(day.overtimeMultiplied) : ""}</td>
             <td class="cumulative-cell">${day.cumulativeOvertime ? formatHours(day.cumulativeOvertime) : ""}</td>
             <td class="cumulative-cell">${day.cumulativeLimitOvertime ? formatHours(day.cumulativeLimitOvertime) : ""}</td>
@@ -1532,7 +1532,7 @@
       }).join("");
       const tiers = person.overtimeTierTotals;
       detailFoot.innerHTML = `
-        <tr class="summary-row"><td colspan="9"><strong>原加班時數合計</strong></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(tiers.x1)}</strong></td><td><strong>${formatHours(tiers.x134)}</strong></td><td><strong>${formatHours(tiers.x167)}</strong></td><td></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(person.overtimeLimitTotal)}</strong></td><td></td></tr>
+        <tr class="summary-row"><td colspan="9"><strong>原加班時數合計</strong></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(tiers.x134)}</strong></td><td><strong>${formatHours(tiers.x167)}</strong></td><td><strong>${formatHours(tiers.x1)}</strong></td><td></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(person.overtimeLimitTotal)}</strong></td><td></td></tr>
         <tr class="summary-row"><td colspan="13"><strong>加班倍數後合計</strong></td><td><strong>${formatHours(person.overtimeMultipliedTotal)}</strong></td><td colspan="3"></td></tr>`;
       // 異常匯總放在表格外：表格最小寬 1080px 會橫向捲動，放在表尾時窄視窗會被切掉一半。
       anomalySummary.innerHTML = `<strong>異常匯總：</strong>` + anomalyItems(person.anomalies)
@@ -1733,7 +1733,7 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
 
     exportButton.addEventListener("click", () => {
       const report = getReport();
-      const headers = ["日期", "星期", "班別", "狀態", "班別起始", "班別結束", "上班1", "下班1", "上班2", "下班2", "合計小時", "加班時數", "1倍時數", "1.34倍時數", "1.67倍時數", "加班倍數後", "月加班累計(含休假日)", "月加班累計(不含休假日)", "備註"];
+      const headers = ["日期", "星期", "班別", "狀態", "班別起始", "班別結束", "上班1", "下班1", "上班2", "下班2", "合計小時", "加班時數", "1.34倍時數", "1.67倍時數", "1倍時數", "加班倍數後", "月加班累計(含休假日)", "月加班累計(不含休假日)", "備註"];
       
       const headerStyle = {
         font: { bold: true, color: { rgb: "FFFFFF" } },
@@ -1766,14 +1766,14 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
       const usedSheetNames = new Set();
 
       // 第一張「異常匯總」總表：每人一列，方便一次看全公司；個人工作表最下方另有同樣的匯總。
-      const overviewHeaders = ["考勤號碼", "員工序號", "姓名", "班別", "遲到次數", "遲到分鐘", "早退次數", "早退分鐘", "上班未打卡", "下班未打卡", "未滿時數(天)", NO_SHOW_LABEL + "(天)", "原加班時數", "1倍時數", "1.34倍時數", "1.67倍時數", "加班倍數後", "月加班(不含休假日)"];
+      const overviewHeaders = ["考勤號碼", "員工序號", "姓名", "班別", "遲到次數", "遲到分鐘", "早退次數", "早退分鐘", "上班未打卡", "下班未打卡", "未滿時數(天)", NO_SHOW_LABEL + "(天)", "原加班時數", "1.34倍時數", "1.67倍時數", "1倍時數", "加班倍數後", "月加班(不含休假日)"];
       const overviewRows = [[`月份：${monthSelect.value}`], overviewHeaders];
       report.people.forEach((person) => {
         const a = person.anomalies;
         overviewRows.push([person.attendanceNo || "", person.employeeNo || "", person.name, personShiftLabel(person).replace(/^班別 /, ""),
           a.lateCount, a.lateMinutes, a.earlyCount, a.earlyMinutes, a.missingStart, a.missingEnd, a.shortDays, a.noShowDays,
-          formatHours(person.overtimeTotal), formatHours(person.overtimeTierTotals.x1), formatHours(person.overtimeTierTotals.x134),
-          formatHours(person.overtimeTierTotals.x167), formatHours(person.overtimeMultipliedTotal), formatHours(person.overtimeLimitTotal)]);
+          formatHours(person.overtimeTotal), formatHours(person.overtimeTierTotals.x134), formatHours(person.overtimeTierTotals.x167),
+          formatHours(person.overtimeTierTotals.x1), formatHours(person.overtimeMultipliedTotal), formatHours(person.overtimeLimitTotal)]);
       });
       const overviewSheet = XLSX.utils.aoa_to_sheet(overviewRows);
       Object.keys(overviewSheet).forEach((address) => {
@@ -1813,9 +1813,9 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
             day.end2 || "",
             formatDayTotalHours(day),
             hoursText(day.overtimeHours),
-            hoursText(day.overtimeTiers?.x1),
             hoursText(day.overtimeTiers?.x134),
             hoursText(day.overtimeTiers?.x167),
+            hoursText(day.overtimeTiers?.x1),
             hoursText(day.overtimeMultiplied),
             hoursText(day.cumulativeOvertime),
             hoursText(day.cumulativeLimitOvertime),
@@ -1836,7 +1836,7 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
         });
 
         // 每位員工下方的合計列（欄位索引對應 headers）：
-        // 原加班時數合計 → 11 加班時數、12～14 三段倍數時數、16／17 兩種月加班累計；加班倍數後合計 → 15。
+        // 原加班時數合計 → 11 加班時數、12 1.34 倍、13 1.67 倍、14 1 倍、16／17 兩種月加班累計；加班倍數後合計 → 15。
         const summaryStyle = { ...normalStyle, font: { bold: true }, fill: { fgColor: { rgb: "EEF3FB" } } };
         const summaryRow = (label, values) => {
           const row = new Array(headers.length).fill("");
@@ -1846,8 +1846,8 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
           styles.push(headers.map(() => summaryStyle));
         };
         summaryRow("原加班時數合計", {
-          11: person.overtimeTotal, 12: person.overtimeTierTotals.x1, 13: person.overtimeTierTotals.x134,
-          14: person.overtimeTierTotals.x167, 16: person.overtimeTotal, 17: person.overtimeLimitTotal
+          11: person.overtimeTotal, 12: person.overtimeTierTotals.x134, 13: person.overtimeTierTotals.x167,
+          14: person.overtimeTierTotals.x1, 16: person.overtimeTotal, 17: person.overtimeLimitTotal
         });
         summaryRow("加班倍數後合計", { 15: person.overtimeMultipliedTotal });
         // 異常匯總：標籤放第 0 欄、內容放第 2 欄（「班別」欄較寬，相鄰欄空白時文字可完整顯示）。

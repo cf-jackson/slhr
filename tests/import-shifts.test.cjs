@@ -115,11 +115,11 @@ test('import mapping drives shifts, overtime multiplier and both export shift co
   // B 表：加班時數後接三段倍數時數，再接「加班倍數後」；每位員工下方有兩列合計（9 月 30 天 → 第 32、33 列）。
   const b = exports[0].sheets[1];
   assert.deepEqual([11, 12, 13, 14, 15, 16, 17].map((col) => b[`1:${col}`].v),
-    ['加班時數', '1倍時數', '1.34倍時數', '1.67倍時數', '加班倍數後', '月加班累計(含休假日)', '月加班累計(不含休假日)']);
-  assert.deepEqual([11, 12, 13, 14, 15].map((col) => b[`2:${col}`].v), ['2', '', '2', '', '2.68']);
+    ['加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '加班倍數後', '月加班累計(含休假日)', '月加班累計(不含休假日)']);
+  assert.deepEqual([11, 12, 13, 14, 15].map((col) => b[`2:${col}`].v), ['2', '2', '', '', '2.68']);
   assert.equal(b['32:0'].v, '原加班時數合計');
   assert.equal(b['32:11'].v, '2');
-  assert.equal(b['32:13'].v, '2');
+  assert.equal(b['32:12'].v, '2');
   assert.equal(b['33:0'].v, '加班倍數後合計');
   assert.equal(b['33:15'].v, '2.68');
 });
@@ -553,13 +553,13 @@ test('monthly overtime keeps two totals; the limit uses the one without rest hol
   callbacks.B();
   const [overview, sheet] = exports[0].sheets;
   assert.deepEqual([12, 13, 14, 15, 16, 17].map((col) => overview[`1:${col}`].v),
-    ['原加班時數', '1倍時數', '1.34倍時數', '1.67倍時數', '加班倍數後', '月加班(不含休假日)']);
-  assert.deepEqual([12, 13, 14, 15, 16, 17].map((col) => overview[`2:${col}`].v), ['66', '8', '28', '30', '95.62', '58']);
+    ['原加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '加班倍數後', '月加班(不含休假日)']);
+  assert.deepEqual([12, 13, 14, 15, 16, 17].map((col) => overview[`2:${col}`].v), ['66', '28', '30', '8', '95.62', '58']);
   // 個人表：9/6 週日（第 7 列）1 倍 8 小時；9/19 週六（第 20 列）超過上限的備註
-  assert.deepEqual([11, 12, 13, 14, 15, 16, 17].map((col) => sheet[`7:${col}`].v), ['8', '8', '', '', '8', '24', '16']);
+  assert.deepEqual([11, 12, 13, 14, 15, 16, 17].map((col) => sheet[`7:${col}`].v), ['8', '', '', '8', '8', '24', '16']);
   assert.match(sheet['20:18'].v, /月加班已超過上限/);
   assert.doesNotMatch(sheet['18:18'].v, /月加班已超過上限/);               // 9/17：含休假日已 58，但不含才 50
-  assert.deepEqual([11, 12, 13, 14, 16, 17].map((col) => sheet[`32:${col}`].v), ['66', '8', '28', '30', '66', '58']);
+  assert.deepEqual([11, 12, 13, 14, 16, 17].map((col) => sheet[`32:${col}`].v), ['66', '28', '30', '8', '66', '58']);
   assert.equal(sheet['33:15'].v, '95.62');
   callbacks.A();                                                            // 隱藏的 A 表仍可產出
 });
