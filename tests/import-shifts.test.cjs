@@ -11,7 +11,7 @@ const functions = [
   'formatDate', 'monthKey', 'timeText', 'durationToHours', 'parseClockMinutes',
   'estimateHours', 'calculateShiftTotalHours', 'getPunchIssue',
   'normalizePersonText', 'findPersonShiftName', 'parsePersonShiftSheet',
-  'overtimeMultipliedHours', 'getOvertimeLimit', 'redecodeBig5Text', 'redecodeWorkbookBig5', 'comparePeople', 'personShiftLabel',
+  'overtimeTierHours', 'overtimeMultipliedHours', 'getOvertimeLimit', 'redecodeBig5Text', 'redecodeWorkbookBig5', 'comparePeople', 'personShiftLabel',
   'getPersonUsualShiftName', 'joinNotes', 'hasAnyPunch', 'getLateEarlyMinutes',
   'summarizeAnomalies', 'anomalyItems', 'getDayType', 'restHolidayOvertimeHours',
   'applyOvertimeRule', 'parseOvertime', 'normalizeRows', 'datesInMonth',
@@ -112,14 +112,16 @@ test('import mapping drives shifts, overtime multiplier and both export shift co
     assert.equal(sheet['1:2'].v, '班別');
     expected.forEach((name, i) => assert.equal(sheet[`${i + 2}:2`].v, name));
   }
-  // B 表：新增「加班倍數後」欄，並在每位員工下方有兩列合計（9 月 30 天 → 第 32、33 列）。
+  // B 表：加班時數後接三段倍數時數，再接「加班倍數後」；每位員工下方有兩列合計（9 月 30 天 → 第 32、33 列）。
   const b = exports[0].sheets[1];
-  assert.equal(b['1:12'].v, '加班倍數後');
-  assert.equal(b['2:12'].v, '2.68');
+  assert.deepEqual([11, 12, 13, 14, 15, 16, 17].map((col) => b[`1:${col}`].v),
+    ['加班時數', '1倍時數', '1.34倍時數', '1.67倍時數', '加班倍數後', '月加班累計(含休假日)', '月加班累計(不含休假日)']);
+  assert.deepEqual([11, 12, 13, 14, 15].map((col) => b[`2:${col}`].v), ['2', '', '2', '', '2.68']);
   assert.equal(b['32:0'].v, '原加班時數合計');
   assert.equal(b['32:11'].v, '2');
+  assert.equal(b['32:13'].v, '2');
   assert.equal(b['33:0'].v, '加班倍數後合計');
-  assert.equal(b['33:12'].v, '2.68');
+  assert.equal(b['33:15'].v, '2.68');
 });
 
 test('re-import replaces affected month overrides but permits later manual changes', () => {
@@ -493,6 +495,73 @@ test('anomaly summary appears under each person on screen data and in both expor
   assert.equal(sheet['35:2'].v, '2 次，共 25 分鐘');
   assert.equal(sheet['40:0'].v, '未出勤（請假／曠職待確認）');
   assert.equal(sheet['40:2'].v, '1 天');
+});
+
+test('overtime is split into ×1 / ×1.34 / ×1.67 hours that always add back up', () => {
+  const { context: c } = harness();
+  const tiers = (h, type) => { const t = c.overtimeTierHours(h, type); return [t.x1, t.x134, t.x167]; };
+  assert.deepEqual(tiers(1.5, 'workday'), [0, 1.5, 0]);
+  assert.deepEqual(tiers(3, 'workday'), [0, 2, 1]);
+  assert.deepEqual(tiers(9, 'restDay'), [0, 2, 7]);          // 週六不用 2.67（客戶確認）
+  assert.deepEqual(tiers(8, 'restHoliday'), [8, 0, 0]);
+  assert.deepEqual(tiers(9, 'restHoliday'), [8, 1, 0]);
+  assert.deepEqual(tiers(12, 'restHoliday'), [8, 2, 2]);
+  assert.deepEqual(tiers(5, 'typhoon'), [0, 0, 0]);
+  assert.deepEqual(tiers(0, 'workday'), [0, 0, 0]);
+  // 沒勾無條件捨去時會有小數：先四捨五入到 2 位再拆，倍數後由三段算出。
+  assert.deepEqual(tiers(2 + 1 / 3, 'workday'), [0, 2, 0.33]);
+  assert.equal(c.overtimeMultipliedHours(2 + 1 / 3, 'workday'), 3.23);
+  // 任何時數：三段相加 = 四捨五入後的加班時數；倍數後 = 三段各乘倍數。
+  for (const type of ['workday', 'restDay', 'restHoliday']) {
+    for (let h = 0.01; h < 14; h += 0.37) {
+      const [x1, x134, x167] = tiers(h, type);
+      assert.equal((x1 + x134 + x167).toFixed(2), h.toFixed(2), `${type} ${h}`);
+      assert.equal(c.overtimeMultipliedHours(h, type), Math.round((x1 + x134 * 1.34 + x167 * 1.67) * 100) / 100);
+    }
+  }
+});
+
+// 月加班上限只看「不含休假日」。若上限誤用含休假日的累計，第一段 9/6 週日的 8 小時會讓 50 變 58，
+// person.overLimit 與 9/17 的狀態都會變成超過上限，下面斷言就會失敗。
+test('monthly overtime keeps two totals; the limit uses the one without rest holidays', () => {
+  const { context: c, callbacks, exports } = harness();
+  const workdays = [1, 2, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16].map((d) => input(d, 'A', '08:30', '21:30')); // 每天 4 小時
+  const rows = [...workdays, input(17, 'A', '08:30', '19:30'), input(6, 'A', '08:30', '10:30')];        // 2 小時；週日計 8
+  load(c, rows);
+  let person = c.getReport().people[0];
+  assert.equal(person.overtimeTotal, 58);
+  assert.equal(person.overtimeLimitTotal, 50);
+  assert.equal(person.overLimit, false);
+  // 9/6 週日：9/1～9/4 四天各 4 小時 = 16，含休假日再加 8 = 24；不含休假日維持 16。
+  assert.equal(person.days[5].cumulativeOvertime, 24);
+  assert.equal(person.days[5].cumulativeLimitOvertime, 16);
+  assert.equal(person.days[16].cumulativeLimitOvertime, 50);
+  assert.equal(c.getReportDayStatus(person.days[16], 54), '正常');
+
+  // 加一天週六 8 小時（休息日要計入上限）→ 不含休假日 58，超過 54。
+  load(c, [...rows, input(19, 'A', '08:30', '17:30')]);
+  person = c.getReport().people[0];
+  assert.equal(person.overtimeTotal, 66);
+  assert.equal(person.overtimeLimitTotal, 58);
+  assert.equal(person.overLimit, true);
+  assert.equal(c.getReportDayStatus(person.days[16], 54), '正常');           // 9/17 當下 50，還沒超過
+  assert.equal(person.days[18].cumulativeLimitOvertime, 58);
+  // 三段合計：12 天×(2+2) + 9/17 (0+2+0) + 週日 (8+0+0) + 週六 (0+2+6)
+  assert.deepEqual({ ...person.overtimeTierTotals }, { x1: 8, x134: 28, x167: 30 });
+  assert.equal(person.overtimeMultipliedTotal, 95.62);
+
+  callbacks.B();
+  const [overview, sheet] = exports[0].sheets;
+  assert.deepEqual([12, 13, 14, 15, 16, 17].map((col) => overview[`1:${col}`].v),
+    ['原加班時數', '1倍時數', '1.34倍時數', '1.67倍時數', '加班倍數後', '月加班(不含休假日)']);
+  assert.deepEqual([12, 13, 14, 15, 16, 17].map((col) => overview[`2:${col}`].v), ['66', '8', '28', '30', '95.62', '58']);
+  // 個人表：9/6 週日（第 7 列）1 倍 8 小時；9/19 週六（第 20 列）超過上限的備註
+  assert.deepEqual([11, 12, 13, 14, 15, 16, 17].map((col) => sheet[`7:${col}`].v), ['8', '8', '', '', '8', '24', '16']);
+  assert.match(sheet['20:18'].v, /月加班已超過上限/);
+  assert.doesNotMatch(sheet['18:18'].v, /月加班已超過上限/);               // 9/17：含休假日已 58，但不含才 50
+  assert.deepEqual([11, 12, 13, 14, 16, 17].map((col) => sheet[`32:${col}`].v), ['66', '8', '28', '30', '66', '58']);
+  assert.equal(sheet['33:15'].v, '95.62');
+  callbacks.A();                                                            // 隱藏的 A 表仍可產出
 });
 
 test('export file is named after the button and the selected month', () => {

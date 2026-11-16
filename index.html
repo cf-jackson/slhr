@@ -562,12 +562,16 @@
                 <th>下班2</th>
                 <th>合計</th>
                 <th>加班時數</th>
+                <th>1倍時數</th>
+                <th>1.34倍時數</th>
+                <th>1.67倍時數</th>
                 <th>加班倍數後</th>
-                <th>月加班累計</th>
+                <th>月加班累計(含休假日)</th>
+                <th>月加班累計(不含休假日)</th>
                 <th>備註</th>
               </tr>
             </thead>
-              <tbody id="detailBody"><tr><td colspan="13" class="empty">尚無人員資料</td></tr></tbody>
+              <tbody id="detailBody"><tr><td colspan="17" class="empty">尚無人員資料</td></tr></tbody>
               <tfoot id="detailFoot"></tfoot>
             </table>
           </div>
@@ -1104,13 +1108,28 @@
     // - 休假日（週日、國定假日）：前 8 小時 ×1（即 8），第 9～10 小時 ×1.34，第 11 小時起 ×1.67（超過 12 小時暫比照 ×1.67）。
     // - 平日颱風假：不計加班。
     // hours 必須是已套用「無條件捨去」與休假日 8 小時規則後的加班時數。
+    // 先把加班時數四捨五入到小數 2 位再拆段：分段點都是整數（2、8、10），拆出來的三段一定也是 2 位小數，
+    // 所以 x1 + x134 + x167 會剛好等於顯示的加班時數。若改成各段分別四捨五入，合計可能差 0.01。
+    function overtimeTierHours(hours, dayType) {
+      const value = Math.round(Number(hours || 0) * 100) / 100;
+      const tiers = { x1: 0, x134: 0, x167: 0 };
+      if (value <= 0 || dayType === "typhoon") return tiers;
+      const round = (n) => Math.round(n * 100) / 100;
+      if (dayType === "restHoliday") {
+        tiers.x1 = round(Math.min(value, 8));
+        tiers.x134 = round(Math.min(Math.max(value - 8, 0), 2));
+        tiers.x167 = round(Math.max(value - 10, 0));
+      } else {
+        tiers.x134 = round(Math.min(value, 2));
+        tiers.x167 = round(Math.max(value - 2, 0));
+      }
+      return tiers;
+    }
+
+    // 加班倍數後一律由三段時數算出，畫面與報表上的三段欄位才能和「加班倍數後」對得起來。
     function overtimeMultipliedHours(hours, dayType) {
-      const value = Number(hours || 0);
-      if (value <= 0 || dayType === "typhoon") return 0;
-      const result = dayType === "restHoliday"
-        ? Math.min(value, 8) + Math.min(Math.max(value - 8, 0), 2) * 1.34 + Math.max(value - 10, 0) * 1.67
-        : Math.min(value, 2) * 1.34 + Math.max(0, value - 2) * 1.67;
-      return Math.round(result * 100) / 100;
+      const tiers = overtimeTierHours(hours, dayType);
+      return Math.round((tiers.x1 + tiers.x134 * 1.34 + tiers.x167 * 1.67) * 100) / 100;
     }
 
     function applyOvertimeRule(value) {
@@ -1190,6 +1209,8 @@
         const byDate = new Map();
         person.rows.forEach((row) => byDate.set(formatDate(row.date), row));
         let cumulativeOvertime = 0;
+        let cumulativeLimitOvertime = 0;
+        const noOvertimeTiers = { x1: 0, x134: 0, x167: 0 };
         const days = datesInMonth(month).map((date) => {
           const found = byDate.get(formatDate(date));
           const shift = getShiftForDay(person, date, found);
@@ -1225,11 +1246,13 @@
               holiday,
               totalHours: 0,
               overtimeHours: 0,
+              overtimeTiers: noOvertimeTiers,
               overtimeMultiplied: 0,
               lateMinutes,
               earlyMinutes,
               noShow: false,
               cumulativeOvertime,
+              cumulativeLimitOvertime,
               note: joinNotes(punchIssue, lateEarlyNote)
             };
           }
@@ -1253,11 +1276,13 @@
               holidayOvertime: Boolean(holiday),
               holiday,
               overtimeHours: 0,
+              overtimeTiers: noOvertimeTiers,
               overtimeMultiplied: 0,
               lateMinutes: punchedButZero ? lateMinutes : 0,
               earlyMinutes: punchedButZero ? earlyMinutes : 0,
               noShow,
               cumulativeOvertime,
+              cumulativeLimitOvertime,
               note: holiday ? holiday.name + " / 未上班" : noShow ? NO_SHOW_LABEL : punchedButZero ? joinNotes("工時 0", lateEarlyNote) : "未上班 / 休假"
             };
           }
@@ -1269,8 +1294,11 @@
             : dayType === "restHoliday" ? restHolidayOvertimeHours(applyOvertimeRule(countedTotalHours))
             : dayType === "restDay" ? applyOvertimeRule(countedTotalHours)
             : calculateShiftOvertime(found, shift);
+          const overtimeTiers = overtimeTierHours(overtimeHours, dayType);
           const overtimeMultiplied = overtimeMultipliedHours(overtimeHours, dayType);
           cumulativeOvertime += overtimeHours;
+          // 月加班上限只看「不含休假日」：週日、國定假日的加班時數全部不計入（客戶確認）。
+          if (dayType !== "restHoliday") cumulativeLimitOvertime += overtimeHours;
           // 未滿時數只在工作日判定：休息日／休假日沒有應上班時數（休假日更是固定計 8 小時），颱風假不計考勤。
           const short = workday && !flexibleShift && countedTotalHours > 0 && countedTotalHours < requiredHours;
           const dayNote = typhoonDay ? "颱風假出勤（不計考勤、不計加班）"
@@ -1287,6 +1315,7 @@
             holidayOvertime,
             holiday,
             overtimeHours,
+            overtimeTiers,
             overtimeMultiplied,
             absent: false,
             missingPunch: false,
@@ -1296,6 +1325,7 @@
             earlyMinutes,
             noShow: false,
             cumulativeOvertime,
+            cumulativeLimitOvertime,
             note: joinNotes(dayNote, lateEarlyNote)
           };
         });
@@ -1306,8 +1336,14 @@
           absentDays: days.filter((day) => day.absent).length,
           shortDays: days.filter((day) => day.short).length,
           overtimeTotal: cumulativeOvertime,
+          overtimeLimitTotal: cumulativeLimitOvertime,
+          overtimeTierTotals: ["x1", "x134", "x167"].reduce((totals, key) => {
+            totals[key] = Math.round(days.reduce((sum, day) => sum + (day.overtimeTiers?.[key] || 0), 0) * 100) / 100;
+            return totals;
+          }, {}),
           overtimeMultipliedTotal: Math.round(days.reduce((sum, day) => sum + (day.overtimeMultiplied || 0), 0) * 100) / 100,
-          overLimit: cumulativeOvertime > overtimeLimit,
+          // 上限判斷用「不含休假日」的月加班；含休假日的 overtimeTotal 只做顯示。
+          overLimit: cumulativeLimitOvertime > overtimeLimit,
           anomalies: summarizeAnomalies(days)
         };
       }).sort(comparePeople);
@@ -1445,7 +1481,7 @@
 
     function renderDetail(person, overtimeLimit) {
       if (!person) {
-        detailBody.innerHTML = `<tr><td colspan="13" class="empty">尚無人員資料</td></tr>`;
+        detailBody.innerHTML = `<tr><td colspan="17" class="empty">尚無人員資料</td></tr>`;
         detailFoot.innerHTML = "";
         anomalySummary.innerHTML = "";
         detailTitle.textContent = "每日明細";
@@ -1465,13 +1501,14 @@
       monthShiftSelect.value = monthShiftNames.length === 1 ? monthShiftNames[0] : "";
       monthShiftSelect.disabled = false;
       monthShiftSelect.dataset.personKey = person.key;
-      monthOvertimeBadge.textContent = `月加班 ${formatHours(person.overtimeTotal)} 小時`;
+      monthOvertimeBadge.textContent = `月加班 ${formatHours(person.overtimeTotal)} 小時（不含休假日 ${formatHours(person.overtimeLimitTotal)} 小時）`;
       monthOvertimeBadge.className = `badge ${person.overLimit ? "danger" : "ok"}`;
 
       detailBody.innerHTML = person.days.map((day) => {
         const status = day.missingPunch ? day.punchIssue : day.absent ? (day.holiday ? (day.holiday.type === "typhoon" ? "颱風假" : "國定假日") : "未上班 / 休假") : day.typhoonDay ? "颱風假出勤" : day.holidayOvertime ? "國定假日加班" : day.weekendOvertime ? "週末加班" : day.short ? "未滿時數" : "正常";
         const statusClass = day.missingPunch ? "danger" : day.absent || day.typhoonDay ? "warn" : day.holidayOvertime || day.weekendOvertime || day.short ? "danger" : "ok";
-        const rowClass = [day.missingPunch ? "missing-end" : "", day.absent ? "absent" : "", day.short ? "short" : "", day.overtimeHours > 0 ? "overtime" : "", day.cumulativeOvertime > overtimeLimit ? "over-limit" : ""].join(" ");
+        const rowClass = [day.missingPunch ? "missing-end" : "", day.absent ? "absent" : "", day.short ? "short" : "", day.overtimeHours > 0 ? "overtime" : "", day.cumulativeLimitOvertime > overtimeLimit ? "over-limit" : ""].join(" ");
+        const tierCell = (value) => `<td class="overtime-cell">${value ? formatHours(value) : ""}</td>`;
         return `
           <tr class="${rowClass}">
             <td>${formatDate(day.date)}</td>
@@ -1483,15 +1520,20 @@
             <td>${escapeHtml(day.end2 || "")}</td>
             <td class="hours">${formatDayTotalHours(day)}</td>
             <td class="overtime-cell">${day.overtimeHours ? formatHours(day.overtimeHours) : ""}</td>
+            ${tierCell(day.overtimeTiers?.x1)}
+            ${tierCell(day.overtimeTiers?.x134)}
+            ${tierCell(day.overtimeTiers?.x167)}
             <td class="overtime-cell">${day.overtimeMultiplied ? formatHours(day.overtimeMultiplied) : ""}</td>
             <td class="cumulative-cell">${day.cumulativeOvertime ? formatHours(day.cumulativeOvertime) : ""}</td>
-            <td class="note-cell">${escapeHtml(day.note || "")}${day.cumulativeOvertime > overtimeLimit ? "，月加班已超過上限" : ""}</td>
+            <td class="cumulative-cell">${day.cumulativeLimitOvertime ? formatHours(day.cumulativeLimitOvertime) : ""}</td>
+            <td class="note-cell">${escapeHtml(day.note || "")}${day.cumulativeLimitOvertime > overtimeLimit ? "，月加班已超過上限" : ""}</td>
           </tr>
         `;
       }).join("");
+      const tiers = person.overtimeTierTotals;
       detailFoot.innerHTML = `
-        <tr class="summary-row"><td colspan="9"><strong>原加班時數合計</strong></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td colspan="3"></td></tr>
-        <tr class="summary-row"><td colspan="10"><strong>加班倍數後合計</strong></td><td><strong>${formatHours(person.overtimeMultipliedTotal)}</strong></td><td colspan="2"></td></tr>`;
+        <tr class="summary-row"><td colspan="9"><strong>原加班時數合計</strong></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(tiers.x1)}</strong></td><td><strong>${formatHours(tiers.x134)}</strong></td><td><strong>${formatHours(tiers.x167)}</strong></td><td></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(person.overtimeLimitTotal)}</strong></td><td></td></tr>
+        <tr class="summary-row"><td colspan="13"><strong>加班倍數後合計</strong></td><td><strong>${formatHours(person.overtimeMultipliedTotal)}</strong></td><td colspan="3"></td></tr>`;
       // 異常匯總放在表格外：表格最小寬 1080px 會橫向捲動，放在表尾時窄視窗會被切掉一半。
       anomalySummary.innerHTML = `<strong>異常匯總：</strong>` + anomalyItems(person.anomalies)
         .map(([label, value]) => `<span class="anomaly-item">${escapeHtml(label)} <strong>${escapeHtml(value)}</strong></span>`).join("");
@@ -1668,7 +1710,7 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
     });
 
     function getReportDayStatus(day, overtimeLimit) {
-      const overLimit = day.cumulativeOvertime > overtimeLimit;
+      const overLimit = day.cumulativeLimitOvertime > overtimeLimit;
       const baseStatus = day.absent
         ? (day.holiday ? (day.holiday.type === "typhoon" ? "颱風假" : "國定假日") : "未上班 / 休假")
         : day.missingPunch
@@ -1691,7 +1733,7 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
 
     exportButton.addEventListener("click", () => {
       const report = getReport();
-      const headers = ["日期", "星期", "班別", "狀態", "班別起始", "班別結束", "上班1", "下班1", "上班2", "下班2", "合計小時", "加班時數", "加班倍數後", "月加班累計", "備註"];
+      const headers = ["日期", "星期", "班別", "狀態", "班別起始", "班別結束", "上班1", "下班1", "上班2", "下班2", "合計小時", "加班時數", "1倍時數", "1.34倍時數", "1.67倍時數", "加班倍數後", "月加班累計(含休假日)", "月加班累計(不含休假日)", "備註"];
       
       const headerStyle = {
         font: { bold: true, color: { rgb: "FFFFFF" } },
@@ -1724,13 +1766,14 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
       const usedSheetNames = new Set();
 
       // 第一張「異常匯總」總表：每人一列，方便一次看全公司；個人工作表最下方另有同樣的匯總。
-      const overviewHeaders = ["考勤號碼", "員工序號", "姓名", "班別", "遲到次數", "遲到分鐘", "早退次數", "早退分鐘", "上班未打卡", "下班未打卡", "未滿時數(天)", NO_SHOW_LABEL + "(天)", "原加班時數", "加班倍數後"];
+      const overviewHeaders = ["考勤號碼", "員工序號", "姓名", "班別", "遲到次數", "遲到分鐘", "早退次數", "早退分鐘", "上班未打卡", "下班未打卡", "未滿時數(天)", NO_SHOW_LABEL + "(天)", "原加班時數", "1倍時數", "1.34倍時數", "1.67倍時數", "加班倍數後", "月加班(不含休假日)"];
       const overviewRows = [[`月份：${monthSelect.value}`], overviewHeaders];
       report.people.forEach((person) => {
         const a = person.anomalies;
         overviewRows.push([person.attendanceNo || "", person.employeeNo || "", person.name, personShiftLabel(person).replace(/^班別 /, ""),
           a.lateCount, a.lateMinutes, a.earlyCount, a.earlyMinutes, a.missingStart, a.missingEnd, a.shortDays, a.noShowDays,
-          formatHours(person.overtimeTotal), formatHours(person.overtimeMultipliedTotal)]);
+          formatHours(person.overtimeTotal), formatHours(person.overtimeTierTotals.x1), formatHours(person.overtimeTierTotals.x134),
+          formatHours(person.overtimeTierTotals.x167), formatHours(person.overtimeMultipliedTotal), formatHours(person.overtimeLimitTotal)]);
       });
       const overviewSheet = XLSX.utils.aoa_to_sheet(overviewRows);
       Object.keys(overviewSheet).forEach((address) => {
@@ -1754,7 +1797,8 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
         const styles = [headers.map(() => infoStyle), headers.map(() => headerStyle)];
 
         person.days.forEach((day) => {
-          const overLimitAfterThisDay = day.cumulativeOvertime > report.overtimeLimit;
+          const overLimitAfterThisDay = day.cumulativeLimitOvertime > report.overtimeLimit;
+          const hoursText = (value) => value ? formatHours(value) : "";
           rows.push([
             formatDate(day.date),
             `星期${weekdays[day.date.getDay()]}`,
@@ -1768,9 +1812,13 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
             day.start2 || "",
             day.end2 || "",
             formatDayTotalHours(day),
-            day.overtimeHours ? formatHours(day.overtimeHours) : "",
-            day.overtimeMultiplied ? formatHours(day.overtimeMultiplied) : "",
-            day.cumulativeOvertime ? formatHours(day.cumulativeOvertime) : "",
+            hoursText(day.overtimeHours),
+            hoursText(day.overtimeTiers?.x1),
+            hoursText(day.overtimeTiers?.x134),
+            hoursText(day.overtimeTiers?.x167),
+            hoursText(day.overtimeMultiplied),
+            hoursText(day.cumulativeOvertime),
+            hoursText(day.cumulativeLimitOvertime),
             `${day.note || ""}${overLimitAfterThisDay ? "，月加班已超過上限" : ""}`
           ]);
 
@@ -1787,17 +1835,21 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
           }));
         });
 
-        // 每位員工下方的合計列：原加班時數合計、加班倍數後合計（欄位 11、12 對應「加班時數」「加班倍數後」）。
+        // 每位員工下方的合計列（欄位索引對應 headers）：
+        // 原加班時數合計 → 11 加班時數、12～14 三段倍數時數、16／17 兩種月加班累計；加班倍數後合計 → 15。
         const summaryStyle = { ...normalStyle, font: { bold: true }, fill: { fgColor: { rgb: "EEF3FB" } } };
-        const summaryRow = (label, columnIndex, value) => {
+        const summaryRow = (label, values) => {
           const row = new Array(headers.length).fill("");
           row[0] = label;
-          row[columnIndex] = formatHours(value);
+          Object.entries(values).forEach(([columnIndex, value]) => { row[columnIndex] = formatHours(value); });
           rows.push(row);
           styles.push(headers.map(() => summaryStyle));
         };
-        summaryRow("原加班時數合計", 11, person.overtimeTotal);
-        summaryRow("加班倍數後合計", 12, person.overtimeMultipliedTotal);
+        summaryRow("原加班時數合計", {
+          11: person.overtimeTotal, 12: person.overtimeTierTotals.x1, 13: person.overtimeTierTotals.x134,
+          14: person.overtimeTierTotals.x167, 16: person.overtimeTotal, 17: person.overtimeLimitTotal
+        });
+        summaryRow("加班倍數後合計", { 15: person.overtimeMultipliedTotal });
         // 異常匯總：標籤放第 0 欄、內容放第 2 欄（「班別」欄較寬，相鄰欄空白時文字可完整顯示）。
         const anomalyTitle = new Array(headers.length).fill("");
         anomalyTitle[0] = "異常匯總";
@@ -1827,7 +1879,8 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
         worksheet["!cols"] = [
           { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 10 },
           { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 },
-          { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 28 }
+          { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 11 }, { wch: 11 },
+          { wch: 12 }, { wch: 20 }, { wch: 22 }, { wch: 28 }
         ];
         worksheet["!rows"] = [{ hpt: infoRowHeight }, { hpt: 22 }];
         worksheet["!freeze"] = { xSplit: 0, ySplit: 2 };
@@ -1956,7 +2009,9 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
             : formatHours(adjustOvertime ? calculateShiftTotalHours(adjustedDay, day.shift) : day.totalHours);
           const inspectionStatus = getInspectionStatus(day, inspectionStart, inspectionEnd);
           const note = (day.note || "") + (adjustOvertime ? (isRestDay ? "；超過月加班上限，週末／假日排班建議不列入" : "；超過月加班上限，排班建議已扣除當日加班時數") : "");
-          const checkDay = { ...day, cumulativeOvertime: inspectionCumulative, overtimeHours: checkOvertime };
+          // A 表（目前隱藏）維持舊算法：上限用自己的 inspectionCumulative；getReportDayStatus 讀 cumulativeLimitOvertime，
+          // 所以兩個欄位都要覆蓋，否則會沿用 day 的「不含休假日」累計，A 表狀態欄就跟著變。
+          const checkDay = { ...day, cumulativeOvertime: inspectionCumulative, cumulativeLimitOvertime: inspectionCumulative, overtimeHours: checkOvertime };
           const inspectionBaseStyle = day.absent || ["未上班 / 休假", "颱風假", "國定假日"].includes(inspectionStatus)
             ? statusWarnStyle
             : inspectionStatus === "正常" ? okStyle : redStyle;
