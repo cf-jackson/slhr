@@ -329,15 +329,15 @@ test('weekday typhoon day is not counted for attendance and earns no overtime', 
 
 test('person shift table fills in shifts below the attendance file and manual choices', () => {
   const { context: c } = harness();
-  c.personShifts = [{ no: '0002', name: '張慕真', shift: 'C' }, { no: '0004', name: '陳宗毅', shift: 'B' }];
-  const mk = (day, extra) => ({ 姓名: ' 張慕真 ', 工號: '0002', 日期: new Date(2026, 8, day), 上班1: '08:20', 下班1: '17:30', ...extra });
+  c.personShifts = [{ no: '9002', name: '王小明', shift: 'C' }, { no: '9004', name: '李大華', shift: 'B' }];
+  const mk = (day, extra) => ({ 姓名: ' 王小明 ', 工號: '9002', 日期: new Date(2026, 8, day), 上班1: '08:20', 下班1: '17:30', ...extra });
   const days = load(c, [mk(1), mk(2, { 對應時段: 'B' }), mk(3, { 工號: '9999' })]);
   assert.equal(days[0].shift.name, 'C');      // 沒有對應時段 → 人員對應表
   assert.equal(days[1].shift.name, 'B');      // 考勤檔對應時段優先
   assert.equal(days[2].shift.name, 'C');      // 該員 9/3 沒有資料列，仍依人員對應表
   const other = c.getReport().people.find((p) => p.employeeNo === '9999');
   assert.equal(other.days[2].shift.name, 'A'); // 同名但編號不符 → 不採用，退回第一個班別
-  c.shiftOverrides['0002|張慕真|2026/9/1'] = 'P';
+  c.shiftOverrides['9002|王小明|2026/9/1'] = 'P';
   assert.equal(c.getReport().people[0].days[0].shift.name, 'P');
 });
 
@@ -348,16 +348,16 @@ test('person shift sheet is parsed from the header row that has both name and sh
     ['', 'A', '08:30~12:30', '13:30~17:30', ''],
     ['', '', '', '', ''],
     ['員工\r\n編號', '姓名', '班別'],
-    ['0002', ' 張慕真 ', 'A'],
-    [2002, '陳春宏', 'C'],
-    ['2029', '劉怡慧', ''],
+    ['9002', ' 王小明 ', 'A'],
+    [9202, '陳志明', 'C'],
+    ['9229', '林小美', ''],
     ['', '', ''],
     ['9999', '空白列之後不讀', 'A']
   ];
   c.XLSX.utils.sheet_to_json = () => aoa;
   const book = { SheetNames: ['s'], Sheets: { s: {} } };
   const list = Array.from(c.parsePersonShiftSheet(book), (x) => ({ ...x }));
-  assert.deepEqual(list, [{ no: '0002', name: '張慕真', shift: 'A' }, { no: '2002', name: '陳春宏', shift: 'C' }]);
+  assert.deepEqual(list, [{ no: '9002', name: '王小明', shift: 'A' }, { no: '9202', name: '陳志明', shift: 'C' }]);
   c.XLSX.utils.sheet_to_json = () => [['姓名', '日期']];
   assert.deepEqual(Array.from(c.parsePersonShiftSheet(book)), []);
 });
@@ -383,13 +383,13 @@ test('.xls strings are re-decoded from Big5 mojibake; other formats are left alo
   const mojibake = '¦Ò¶Ô¸¹½X';   // 「考勤號碼」被當成西歐編碼
   const make = () => ({
     SheetNames: ['s'],
-    Sheets: { s: { '!ref': 'A1:C1', A1: { t: 's', v: mojibake, w: mojibake }, B1: { t: 's', v: 'Dale' }, C1: { t: 'n', v: 5 } } }
+    Sheets: { s: { '!ref': 'A1:C1', A1: { t: 's', v: mojibake, w: mojibake }, B1: { t: 's', v: 'Tom' }, C1: { t: 'n', v: 5 } } }
   });
   c.XLSX.read = () => make();
   const xls = c.readWorkbookFile(new ArrayBuffer(0), 'a.XLS');
   assert.equal(xls.Sheets.s.A1.v, '考勤號碼');
   assert.equal(xls.Sheets.s.A1.w, '考勤號碼');
-  assert.equal(xls.Sheets.s.B1.v, 'Dale');
+  assert.equal(xls.Sheets.s.B1.v, 'Tom');
   assert.equal(xls.Sheets.s.C1.v, 5);
   ['b.xlsx', 'c.csv', ''].forEach((name) => assert.equal(c.readWorkbookFile(new ArrayBuffer(0), name).Sheets.s.A1.v, mojibake));
 });
@@ -405,9 +405,9 @@ test('Big5 re-decoding skips text that is already correct Unicode', () => {
 test('people sort by employee/attendance number numerically, then name; list shows the shift', () => {
   const { context: c } = harness();
   const mk = (no, name) => ({ 姓名: name, 工號: no, 日期: new Date(2026, 8, 1), 上班1: '08:30', 下班1: '17:30' });
-  c.loadWorkbook({ SheetNames: ['d'], Sheets: { d: [mk('2002', '乙'), mk('0079', '丙'), mk('3009', '甲'), mk('2002', '丁'), mk('0002', '戊')] } });
+  c.loadWorkbook({ SheetNames: ['d'], Sheets: { d: [mk('9202', '乙'), mk('9079', '丙'), mk('9309', '甲'), mk('9202', '丁'), mk('9002', '戊')] } });
   const people = c.getReport().people;
-  assert.deepEqual(Array.from(people, (p) => p.employeeNo + p.name), ['0002戊', '0079丙', '2002乙', '2002丁', '3009甲']);
+  assert.deepEqual(Array.from(people, (p) => p.employeeNo + p.name), ['9002戊', '9079丙', '9202乙', '9202丁', '9309甲']);
   assert.equal(c.personShiftLabel(people[0]), '班別 A');
   people[0].days[3] = { ...people[0].days[3], shift: { name: 'B' } };
   assert.equal(c.personShiftLabel(people[0]), '混合班別');
@@ -579,10 +579,10 @@ test('leave sheet: multi-day leave expands by total duration, free overtime is s
   const { context: c } = harness();
   c.XLSX.utils.sheet_to_json = () => [
     ['考勤號碼', '姓名', '開始時間', '結束時間', '部門', '異常', '總時長', '有效時長', '考勤日期'],
-    ['0002', '甲', '00:00', '23:59', '部', '公假', '287:59', '96:00', '2026/11/9'],
-    ['0012', '乙', '08:20', '23:59', '部', '特休', '15:39', '8:00', '2026/11/9'],
-    ['2005', '丙', '13:20', '17:30', '部', '特休', '4:10', '4:10', '2026/11/13'],
-    ['0002', '甲', '02:32', '04:36', '部', '自由加班', '2:3', '2:3', '2026/11/5']
+    ['9002', '甲', '00:00', '23:59', '部', '公假', '287:59', '96:00', '2026/11/9'],
+    ['9012', '乙', '08:20', '23:59', '部', '特休', '15:39', '8:00', '2026/11/9'],
+    ['9205', '丙', '13:20', '17:30', '部', '特休', '4:10', '4:10', '2026/11/13'],
+    ['9002', '甲', '02:32', '04:36', '部', '自由加班', '2:3', '2:3', '2026/11/5']
   ];
   const parsed = c.parseLeaveSheet({ SheetNames: ['s'], Sheets: { s: {} } });
   assert.equal(parsed.leaveRows, 3);
@@ -597,7 +597,7 @@ test('leave sheet: multi-day leave expands by total duration, free overtime is s
   // 有「結束日期」欄時優先使用
   c.XLSX.utils.sheet_to_json = () => [
     ['考勤號碼', '姓名', '開始時間', '結束時間', '異常', '考勤日期', '結束日期'],
-    ['0002', '甲', '08:30', '12:30', '特休', '2026/11/9', '2026/11/10']
+    ['9002', '甲', '08:30', '12:30', '特休', '2026/11/9', '2026/11/10']
   ];
   const withEnd = c.parseLeaveSheet({ SheetNames: ['s'], Sheets: { s: {} } }).records;
   assert.deepEqual(Array.from(withEnd, (r) => [r.date, r.from, r.to]), [['2026/11/9', 510, 1440], ['2026/11/10', 0, 750]]);
