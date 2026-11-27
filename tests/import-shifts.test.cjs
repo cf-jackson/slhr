@@ -18,22 +18,26 @@ const functions = [
   'getReport', 'shiftHours', 'calculateShiftOvertime', 'formatHours',
   'formatDayTotalHours', 'getReportDayStatus', 'isCalendarRestDay',
   'withHolidayFill', 'thinBorder', 'formatClockMinutes', 'getInspectionStartTime',
-  'getInspectionStatus', 'getAdjustedInspectionEnd', 'loadWorkbook', 'readWorkbookFile'
+  'getInspectionStatus', 'getAdjustedInspectionEnd', 'loadWorkbook', 'readWorkbookFile',
+  'parseSegments', 'formatSegments', 'parseDurationMinutes', 'addDays', 'parseLeaveSheet', 'leavePersonKey',
+  'buildLeaveIndex', 'shiftSegmentMinutes', 'mergeRanges', 'computeLeaveForDay', 'punchedLeaveMinutes',
+  'sortLeaveTypes', 'formatLeaveNote', 'leaveItems', 'isExemptPerson'
 ];
 
 function harness() {
   const callbacks = {};
   const exports = [];
   const defaults = [
-    { name: 'A', start: '08:30', end: '17:30', lunchMinutes: 60 },
-    { name: 'B', start: '08:30', end: '17:00', lunchMinutes: 60 },
-    { name: 'C', start: '08:20', end: '17:30', lunchMinutes: 70 },
-    { name: 'P', start: '', end: '', lunchMinutes: 60 }
+    { name: 'A', start: '08:30', end: '17:30', lunchMinutes: 60, segments: [{ start: '08:30', end: '12:30' }, { start: '13:30', end: '17:30' }] },
+    { name: 'B', start: '08:30', end: '17:00', lunchMinutes: 60, segments: [{ start: '08:30', end: '12:30' }, { start: '13:30', end: '17:00' }] },
+    { name: 'C', start: '08:20', end: '17:30', lunchMinutes: 70, segments: [{ start: '08:20', end: '10:20' }, { start: '10:30', end: '12:30' }, { start: '13:20', end: '15:20' }, { start: '15:30', end: '17:30' }] },
+    { name: 'P', start: '', end: '', lunchMinutes: 60, segments: [] }
   ];
   const context = vm.createContext({
     Date, Blob, console, TextDecoder,
     defaultShifts: defaults, shifts: defaults.map((s) => ({ ...s })),
-    shiftOverrides: {}, personShifts: [], DEFAULT_OVERTIME_LIMIT: 54, REST_DAY_SCHEDULE: { start: '08:00', end: '16:30', lunchMinutes: 30, lunchStart: '12:00', lunchEnd: '12:30' }, NO_SHOW_LABEL: '未出勤（請假／曠職待確認）', rawRows: [], selectedEmployeeKey: '',
+    shiftOverrides: {}, personShifts: [], leaveRecords: [], exemptNos: [],
+    LEAVE_TYPE_ORDER: ['特休', '病假', '事假', '公假', '喪假', '婚假', '產假', '陪產假', '生理假', '家庭照顧假', '補休'], DEFAULT_OVERTIME_LIMIT: 54, REST_DAY_SCHEDULE: { start: '08:00', end: '16:30', lunchMinutes: 30, lunchStart: '12:00', lunchEnd: '12:30' }, NO_SHOW_LABEL: '未出勤（請假／曠職待確認）', rawRows: [], selectedEmployeeKey: '',
     monthSelect: { value: '2026-09' }, overtimeLimitInput: { value: '54' },
     floorOvertimeCheckbox: { checked: true }, weekdays: ['日', '一', '二', '三', '四', '五', '六'],
     getHolidayForDate: () => null, updateMonthOptions() {}, render() {},
@@ -562,6 +566,163 @@ test('monthly overtime keeps two totals; the limit uses the one without rest hol
   assert.deepEqual([11, 12, 13, 14, 16, 17].map((col) => sheet[`32:${col}`].v), ['66', '28', '30', '8', '66', '58']);
   assert.equal(sheet['33:15'].v, '95.62');
   callbacks.A();                                                            // 隱藏的 A 表仍可產出
+});
+
+// ---------- 請假（依假別計時數）----------
+// 2026/9：9/1 週二、9/5 週六、9/6 週日、9/7 週一。測試員工：工號 T1、姓名「測試員工」。
+function leave(day, type, from, to, extra = {}) {
+  const hm = (text) => { const [h, m] = text.split(':').map(Number); return h * 60 + m; };
+  return { no: 'T1', name: '測試員工', type, date: `2026/9/${day}`, from: hm(from), to: to === '24:00' ? 1440 : hm(to), effectiveMinutes: null, ...extra };
+}
+
+test('leave sheet: multi-day leave expands by total duration, free overtime is skipped', () => {
+  const { context: c } = harness();
+  c.XLSX.utils.sheet_to_json = () => [
+    ['考勤號碼', '姓名', '開始時間', '結束時間', '部門', '異常', '總時長', '有效時長', '考勤日期'],
+    ['0002', '甲', '00:00', '23:59', '部', '公假', '287:59', '96:00', '2026/11/9'],
+    ['0012', '乙', '08:20', '23:59', '部', '特休', '15:39', '8:00', '2026/11/9'],
+    ['2005', '丙', '13:20', '17:30', '部', '特休', '4:10', '4:10', '2026/11/13'],
+    ['0002', '甲', '02:32', '04:36', '部', '自由加班', '2:3', '2:3', '2026/11/5']
+  ];
+  const parsed = c.parseLeaveSheet({ SheetNames: ['s'], Sheets: { s: {} } });
+  assert.equal(parsed.leaveRows, 3);
+  assert.equal(parsed.skipped, 1);                                     // 自由加班不是請假
+  const publicLeave = parsed.records.filter((r) => r.type === '公假');
+  assert.equal(publicLeave.length, 12);                                 // 11/9～11/20
+  assert.equal(publicLeave[0].date, '2026/11/9');
+  assert.equal(publicLeave[11].date, '2026/11/20');
+  assert.deepEqual([publicLeave[11].from, publicLeave[11].to], [0, 1440]);  // 23:59 視為整天
+  const half = parsed.records.find((r) => r.name === '丙');
+  assert.deepEqual([half.date, half.from, half.to, half.effectiveMinutes], ['2026/11/13', 800, 1050, 250]);
+  // 有「結束日期」欄時優先使用
+  c.XLSX.utils.sheet_to_json = () => [
+    ['考勤號碼', '姓名', '開始時間', '結束時間', '異常', '考勤日期', '結束日期'],
+    ['0002', '甲', '08:30', '12:30', '特休', '2026/11/9', '2026/11/10']
+  ];
+  const withEnd = c.parseLeaveSheet({ SheetNames: ['s'], Sheets: { s: {} } }).records;
+  assert.deepEqual(Array.from(withEnd, (r) => [r.date, r.from, r.to]), [['2026/11/9', 510, 1440], ['2026/11/10', 0, 750]]);
+  c.XLSX.utils.sheet_to_json = () => [['姓名', '日期']];
+  assert.equal(c.parseLeaveSheet({ SheetNames: ['s'], Sheets: { s: {} } }), null);
+});
+
+test('leave hours = scheduled work time inside the leave range (breaks excluded)', () => {
+  const { context: c } = harness();
+  const [a, b, cShift, p] = c.getAvailableShifts();
+  assert.equal(c.computeLeaveForDay([leave(1, '特休', '13:20', '24:00')], cShift).hours, 4);   // C 下午半天 = 4（不是 4:10）
+  assert.equal(c.computeLeaveForDay([leave(1, '特休', '08:20', '24:00')], b).hours, 7.5);      // B 整天 = 7.5
+  assert.equal(c.computeLeaveForDay([leave(1, '公假', '00:00', '24:00')], a).hours, 8);
+  assert.equal(c.computeLeaveForDay([leave(1, '特休', '16:30', '24:00')], cShift).hours, 1);
+  assert.equal(c.computeLeaveForDay([leave(1, '喪假', '15:30', '17:30')], cShift).hours, 2);
+  assert.equal(c.computeLeaveForDay([leave(1, '特休', '10:00', '12:00', { effectiveMinutes: 120 })], p).hours, 2);  // P 班用有效時長
+  const mixed = c.computeLeaveForDay([leave(1, '特休', '08:30', '12:30'), leave(1, '病假', '13:30', '17:30')], a);
+  assert.deepEqual({ ...mixed.byType }, { 特休: 4, 病假: 4 });
+  assert.deepEqual(Array.from(c.parseSegments('08:20-10:20, 10:30-12:30'), (x) => ({ ...x })), [{ start: '08:20', end: '10:20' }, { start: '10:30', end: '12:30' }]);
+  assert.equal(c.parseSegments(undefined), null);
+  assert.equal(c.formatSegments(cShift.segments), '08:20-10:20,10:30-12:30,13:20-15:20,15:30-17:30');
+});
+
+test('leave changes attendance judgement: late/early from leave boundary, not short, not no-show', () => {
+  const { context: c } = harness();
+  c.leaveRecords = [
+    leave(1, '特休', '13:20', '24:00'),   // 9/1 C 下午特休，12:35 離開
+    leave(2, '特休', '08:30', '12:30'),   // 9/2 B 上午特休，13:29 到
+    leave(3, '特休', '10:30', '12:30'),   // 9/3 A 中途請假 2 小時，打卡完整又加班
+    leave(4, '特休', '15:30', '24:00'),   // 9/4 C 下午 2 小時，但整天沒打卡
+    leave(7, '特休', '00:00', '24:00'),   // 9/7 整天特休
+    leave(8, '特休', '16:30', '24:00')    // 9/8 C 請最後 1 小時，但打卡到 17:32（仍照算）
+  ];
+  const days = load(c, [
+    input(1, 'C', '08:01', '12:35'),
+    input(2, 'B', '13:29', '17:07'),
+    input(3, 'A', '08:30', '19:40'),
+    input(4, 'C', '', ''),
+    input(7, 'A', '', ''),
+    input(8, 'C', '07:49', '17:32')
+  ]);
+  // 9/1：早退算到請假開始 13:20 → 45 分（與考勤機一致）；出勤 4.25 + 請假 4 ≥ 8 → 不算未滿
+  assert.deepEqual([days[0].lateMinutes, days[0].earlyMinutes, days[0].short, days[0].leaveHours], [0, 45, false, 4]);
+  assert.equal(days[0].note, '特休 4 小時；早退 45 分');
+  // 9/2：遲到從請假結束 12:30 起算 → 59 分（午休不另外扣）
+  assert.deepEqual([days[1].lateMinutes, days[1].earlyMinutes, days[1].leaveHours], [59, 0, 4]);
+  // 9/3：中途請假從出勤扣掉 2 小時；加班照算（19:40 − 17:30 = 2:10 → 捨去 2）
+  assert.equal(c.formatHours(days[2].totalHours), '8.17');
+  assert.equal(days[2].overtimeHours, 2);
+  assert.equal(days[2].short, false);
+  // 9/4：請部分時數但沒打卡 → 上下班未打卡，不是未出勤
+  assert.equal(days[3].punchIssue, '上下班未打卡');
+  assert.equal(days[3].noShow, false);
+  assert.equal(days[3].leaveHours, 2);
+  // 9/7：整天特休 → 狀態「請假」，不算未出勤
+  assert.equal(days[6].leaveFullDay, true);
+  assert.equal(days[6].noShow, false);
+  assert.equal(days[6].note, '特休 8 小時');
+  assert.equal(c.getReportDayStatus(days[6], 54), '請假');
+  // 9/8：請假時段有打卡照算請假，出勤扣掉該時段 → 7.03 + 1 ≥ 8，不算未滿
+  assert.equal(days[7].leaveHours, 1);
+  assert.equal(c.formatHours(days[7].totalHours), '7.03');
+  assert.equal(days[7].short, false);
+  assert.equal(days[7].earlyMinutes, 0);
+  const person = c.getReport().people[0];
+  assert.deepEqual({ ...person.leaveTotals }, { 特休: 21 });
+  assert.equal(person.anomalies.missingStart, 1);
+  assert.equal(person.anomalies.missingEnd, 1);
+  assert.equal(person.anomalies.noShowDays, 0);
+});
+
+test('leave on weekends and national holidays is not counted', () => {
+  const { context: c } = harness();
+  c.getHolidayForDate = (date) => (date.getDate() === 2 ? { name: '測試假日', type: 'national' } : null);
+  // 9/1（二）～9/7（一）連續公假：9/2 國定假日、9/5 六、9/6 日不算 → 4 天 × 8 = 32
+  c.leaveRecords = [1, 2, 3, 4, 5, 6, 7].map((d) => leave(d, '公假', '00:00', '24:00'));
+  load(c, [1, 2, 3, 4, 5, 6, 7].map((d) => input(d, 'A', '', '')));
+  const person = c.getReport().people[0];
+  assert.deepEqual({ ...person.leaveTotals }, { 公假: 32 });
+  assert.equal(person.days[4].leaveHours, 0);
+  assert.equal(person.days[1].leaveHours, 0);
+});
+
+test('exempt person keeps punches and leave but has no anomalies and no overtime', () => {
+  const { context: c } = harness();
+  c.exemptNos = ['T1'];
+  c.leaveRecords = [leave(9, '公假', '00:00', '24:00')];
+  const days = load(c, [
+    input(1, 'A', '15:00', '23:30'),   // 下午才到、很晚走
+    input(2, 'A', '', '23:07'),        // 單邊打卡
+    input(3, 'A', '', ''),             // 沒打卡
+    input(5, 'A', '15:00', '23:00'),   // 週六
+    input(9, 'A', '', '')
+  ]);
+  assert.deepEqual([days[0].lateMinutes, days[0].short, days[0].overtimeHours], [0, false, 0]);
+  assert.equal(days[0].note, '不判定考勤');
+  assert.equal(days[1].missingPunch, false);
+  assert.equal(days[2].noShow, false);
+  assert.equal(days[4].overtimeHours, 0);
+  assert.equal(c.getReportDayStatus(days[4], 54), '正常');
+  const person = c.getReport().people[0];
+  assert.equal(person.exempt, true);
+  assert.deepEqual([person.anomalies.lateCount, person.anomalies.missingEnd, person.anomalies.noShowDays, person.anomalies.shortDays], [0, 0, 0, 0]);
+  assert.equal(person.overtimeTotal, 0);
+  assert.deepEqual({ ...person.leaveTotals }, { 公假: 8 });
+});
+
+test('leave summary is listed one type per line on screen data and in both export places', () => {
+  const { context: c, callbacks, exports } = harness();
+  c.leaveRecords = [leave(1, '特休', '08:30', '12:30'), leave(2, '病假', '13:30', '24:00'), leave(3, '特休', '13:30', '24:00')];
+  load(c, [input(1, 'A', '13:30', '17:30'), input(2, 'A', '08:30', '12:30'), input(3, 'A', '08:30', '12:30')]);
+  const report = c.getReport();
+  assert.deepEqual(Array.from(report.leaveTypes), ['特休', '病假']);
+  assert.deepEqual(Array.from(c.leaveItems(report.people[0].leaveTotals), (x) => Array.from(x)), [['特休', '8 小時'], ['病假', '4 小時']]);
+  callbacks.B();
+  const [overview, sheet] = exports[0].sheets;
+  // 總表：既有 18 欄之後，每種假別各一欄
+  assert.equal(overview['1:18'].v, '特休(小時)');
+  assert.equal(overview['1:19'].v, '病假(小時)');
+  assert.equal(overview['2:18'].v, '8');
+  assert.equal(overview['2:19'].v, '4');
+  // 個人表：30 天（2～31）→ 加班合計（32、33）→ 異常匯總（34～40）→ 請假匯總標題（41）→ 每種假別一列
+  assert.equal(sheet['41:0'].v, '請假匯總');
+  assert.deepEqual([sheet['42:0'].v, sheet['42:2'].v], ['特休', '8 小時']);
+  assert.deepEqual([sheet['43:0'].v, sheet['43:2'].v], ['病假', '4 小時']);
 });
 
 test('export file is named after the button and the selected month', () => {

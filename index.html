@@ -104,7 +104,8 @@
     .holiday-item .holiday-type { color: var(--muted); }
     .holiday-item .button { min-height: 32px; padding: 6px 8px; }
 
-    .import-actions { display: flex; align-items: center; gap: 10px; justify-content: flex-start; margin-bottom: 14px; }
+    .import-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: flex-start; margin-bottom: 14px; }
+    .import-status { color: var(--muted); }
     .report-actions { display: flex; gap: 10px; margin-bottom: 16px; }
     .report-action { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 6px; padding: 10px 18px; cursor: pointer; font-weight: 700; }
     .report-action.active, .report-action:hover { background: #eef4ff; border-color: #c9d9f6; color: var(--blue); }
@@ -123,21 +124,24 @@
     tfoot .summary-row td { background: #eef3fb; text-align: right; }
     .anomaly-summary { padding: 10px 16px; border-top: 1px solid var(--line); background: #eef3fb; font-size: 14px; line-height: 1.8; }
     .anomaly-summary:empty { display: none; }
+    .leave-summary { background: #f2f8ef; }
+    .leave-line { padding-left: 1em; }
     .anomaly-item { display: inline-block; margin-right: 16px; }
     .shift-settings { display: grid; gap: 8px; margin-top: 14px; }
-    .shift-row { display: grid; grid-template-columns: minmax(80px, 1fr) 140px 140px 84px auto; gap: 8px; align-items: center; }
+    .shift-row { display: grid; grid-template-columns: minmax(70px, 1fr) 140px 140px 84px minmax(200px, 2.4fr) auto; gap: 8px; align-items: center; }
     .shift-field { display: contents; }
     .shift-field-label { display: none; }
     .shift-row input { width: 100%; min-width: 0; }
     .shift-row input { min-height: 36px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
     .shift-row .button { min-height: 36px; padding: 6px 10px; }
-    .shift-heading { display: grid; grid-template-columns: minmax(80px, 1fr) 140px 140px 84px auto; gap: 8px; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .shift-heading { display: grid; grid-template-columns: minmax(70px, 1fr) 140px 140px 84px minmax(200px, 2.4fr) auto; gap: 8px; color: var(--muted); font-size: 12px; font-weight: 700; }
     .shift-add { margin-top: 8px; }
     .rule-setting { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; align-items: center; margin-top: 16px; }
     .rule-setting input { min-height: 36px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
     .rule-setting small { grid-column: 1 / -1; color: var(--muted); }
     .person-shift-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
     .person-shift-setting small { flex-basis: 100%; color: var(--muted); }
+    .person-shift-setting input[type="text"] { flex: 1; min-width: 160px; min-height: 36px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
     .shift-select { border: 1px solid transparent; border-radius: 5px; background: transparent; color: inherit; padding: 4px 6px; min-width: 108px; }
     .shift-select:focus { border-color: var(--blue); outline: 2px solid #c9d9f6; }
     .detail-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -441,7 +445,7 @@
       .shift-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; border: 1px solid var(--line); border-radius: 6px; }
       .shift-field { display: grid; gap: 4px; min-width: 0; }
       .shift-field-label { display: block; color: var(--muted); font-size: 12px; font-weight: 700; }
-      .shift-field-name { grid-column: 1 / -1; }
+      .shift-field-name, .shift-field-segments { grid-column: 1 / -1; }
       .shift-row .button { align-self: end; }
       header,
       main {
@@ -481,9 +485,10 @@
     <main>
       <section id="settingsView" class="page-view hidden">
         <div class="architecture">
-          <article class="architecture-card shift-card"><h2>設定班別</h2><p>維護班別名稱、起訖時間與午休扣除分鐘；起訖時間留空代表彈性班別（如兼職），只顯示實際工時。</p><div class="shift-settings"><div class="shift-heading"><span>班別名稱</span><span>起始時間</span><span>結束時間</span><span>午休(分)</span><span></span></div><div id="shiftSettingsBody"></div><button id="addShiftButton" class="button shift-add" type="button">新增班別</button></div></article>
+          <article class="architecture-card shift-card"><h2>設定班別</h2><p>維護班別名稱、起訖時間與午休扣除分鐘；起訖時間留空代表彈性班別（如兼職），只顯示實際工時。</p><div class="shift-settings"><div class="shift-heading"><span>班別名稱</span><span>起始時間</span><span>結束時間</span><span>午休(分)</span><span>工作時段</span><span></span></div><div id="shiftSettingsBody"></div><button id="addShiftButton" class="button shift-add" type="button">新增班別</button></div></article>
           <article class="architecture-card holiday-card"><h2>設定假日</h2><p>已內建 2026、2027 年政府辦公日曆，可手動新增 2028 年及後續年度的國定假日或颱風假。</p><div class="holiday-settings"><div class="holiday-form"><input id="holidayDateInput" type="date" aria-label="假日日期"><input id="holidayNameInput" type="text" placeholder="假日名稱"><select id="holidayTypeInput" aria-label="假日類型"><option value="national">國定假日</option><option value="typhoon">颱風假</option></select><button id="addHolidayButton" class="button" type="button">新增假日</button></div><div id="holidayList" class="holiday-list"><div class="holiday-item"><span>2026-01-01</span><strong>元旦</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="0">刪除</button></div><div class="holiday-item"><span>2026-02-16</span><strong>春節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="1">刪除</button></div><div class="holiday-item"><span>2026-02-17</span><strong>春節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="2">刪除</button></div><div class="holiday-item"><span>2026-02-18</span><strong>春節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="3">刪除</button></div><div class="holiday-item"><span>2026-02-19</span><strong>春節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="4">刪除</button></div><div class="holiday-item"><span>2026-02-20</span><strong>春節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="5">刪除</button></div><div class="holiday-item"><span>2026-02-27</span><strong>和平紀念日補假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="6">刪除</button></div><div class="holiday-item"><span>2026-04-03</span><strong>兒童節及清明節連假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="7">刪除</button></div><div class="holiday-item"><span>2026-04-06</span><strong>兒童節及清明節連假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="8">刪除</button></div><div class="holiday-item"><span>2026-05-01</span><strong>勞動節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="9">刪除</button></div><div class="holiday-item"><span>2026-06-19</span><strong>端午節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="10">刪除</button></div><div class="holiday-item"><span>2026-09-25</span><strong>中秋節及教師節連假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="11">刪除</button></div><div class="holiday-item"><span>2026-09-28</span><strong>孔子誕辰紀念日／教師節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="12">刪除</button></div><div class="holiday-item"><span>2026-10-09</span><strong>國慶日補假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="13">刪除</button></div><div class="holiday-item"><span>2026-10-26</span><strong>臺灣光復暨金門古寧頭大捷紀念日補假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="14">刪除</button></div><div class="holiday-item"><span>2026-12-25</span><strong>行憲紀念日</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="15">刪除</button></div></div></div></article>
           <article class="architecture-card"><h2>人員班別對應</h2><p>匯入「員工編號、姓名、班別」對應表（例如人臉辨識設定.xlsx）。資料只存在這台電腦的瀏覽器，不會上傳；考勤檔若有「對應時段」欄，以考勤檔為準。</p><div class="person-shift-setting"><label class="file-label">匯入人員班別對應<input id="personShiftInput" type="file" accept=".xlsx,.xls"></label><small id="personShiftStatus"></small></div></article>
+          <article class="architecture-card"><h2>不判定考勤人員</h2><p>輸入考勤號碼（多位以逗號分隔）。這些人員照常顯示打卡與請假，但不判定遲到、早退、未打卡、未滿、未出勤，也不計加班。名單只存在這台電腦的瀏覽器。</p><div class="person-shift-setting"><input id="exemptInput" type="text" placeholder="例：0002" aria-label="不判定考勤人員考勤號碼"><small id="exemptStatus"></small></div></article>
           <article class="architecture-card"><h2>月結規則</h2><p>設定每月加班時數的醒目提示門檻。</p><div class="rule-setting"><label for="overtimeLimit">月加班上限</label><input id="overtimeLimit" type="number" min="0" step="1" value="54"><small>超過此時數後，月加班累計與備註會以紅色標示。</small></div></article>
         </div>
         <div class="placeholder-grid">
@@ -494,9 +499,11 @@
       <section id="importView" class="page-view">
 <div class="import-actions">
   <label class="file-label">匯入 Excel<input id="fileInput" type="file" accept=".xlsx,.xls,.csv"></label>
+  <label class="file-label">匯入請假明細<input id="leaveInput" type="file" accept=".xlsx,.xls"></label>
   <button id="exportButton" class="button primary" type="button" disabled>考勤檢核報表</button>
   <!-- A 表（符合勞檢）暫時隱藏：目前客戶不使用；按鈕與程式保留，移除 hidden 即可恢復。 -->
   <button id="complianceButton" class="button hidden" type="button" disabled>符合勞檢 A 表</button>
+  <small id="leaveStatus" class="import-status">尚未匯入請假明細</small>
 </div>
       <section class="controls">
         <div class="field">
@@ -576,6 +583,7 @@
             </table>
           </div>
           <div id="anomalySummary" class="anomaly-summary"></div>
+          <div id="leaveSummary" class="anomaly-summary leave-summary"></div>
           <div class="note">欄位名稱可使用「員工序號、考勤號碼、姓名、日期、上班1、下班1、上班2、下班2、合計、加班時數」；若缺少合計，系統會用打卡時間估算。</div>
         </section>
       </section>
@@ -597,6 +605,7 @@
     const detailBody = document.querySelector("#detailBody");
     const detailFoot = document.querySelector("#detailFoot");
     const anomalySummary = document.querySelector("#anomalySummary");
+    const leaveSummary = document.querySelector("#leaveSummary");
     const detailTitle = document.querySelector("#detailTitle");
     const detailSubtitle = document.querySelector("#detailSubtitle");
     const monthShiftSelect = document.querySelector("#monthShiftSelect");
@@ -609,10 +618,14 @@
     const shiftSettingsBody = document.querySelector("#shiftSettingsBody");
     const addShiftButton = document.querySelector("#addShiftButton");
     const personShiftInput = document.querySelector("#personShiftInput");
+    const exemptInput = document.querySelector("#exemptInput");
+    const exemptStatus = document.querySelector("#exemptStatus");
+    const leaveInput = document.querySelector("#leaveInput");
+    const leaveStatus = document.querySelector("#leaveStatus");
     const personShiftStatus = document.querySelector("#personShiftStatus");
 
     addShiftButton.addEventListener("click", () => {
-      shifts.push({ name: "班別" + (shifts.length + 1), start: "08:00", end: "17:00", lunchMinutes: 60 });
+      shifts.push({ name: "班別" + (shifts.length + 1), start: "08:00", end: "17:00", lunchMinutes: 60, segments: [{ start: "08:00", end: "12:00" }, { start: "13:00", end: "17:00" }] });
       persistShifts();
       renderShiftSettings();
       render();
@@ -647,24 +660,29 @@
     });
 
     let rawRows = [];
+    // 請假明細（第二個上傳檔）展開後的每日請假紀錄；和考勤資料一樣只存在記憶體，重新整理後要重新匯入。
+    let leaveRecords = [];
     let selectedEmployeeKey = "";
     let shiftOverrides = JSON.parse(localStorage.getItem("hr-shift-overrides") || "{}");
     // 儲存鍵加 v2：舊版（A班／正常班）的瀏覽器設定直接忽略，避免新舊班別混在一起。
     const SHIFT_STORAGE_KEY = "hr-shifts-v2";
     const PERSON_SHIFT_STORAGE_KEY = "hr-person-shifts";
+    const EXEMPT_STORAGE_KEY = "hr-exempt-attendance";
     const DEFAULT_OVERTIME_LIMIT = 54;
     // 休息日（週六）與休假日（週日、國定假日）出勤的工作時段，依設定表：08:00～12:00、12:30～16:30。
     // A／B／C 班在這些日子都改用這組時段計算工時（08:00 前到不計、跨 12:00～12:30 扣 30 分）；P 班不套用。
     const REST_DAY_SCHEDULE = { start: "08:00", end: "16:30", lunchMinutes: 30, lunchStart: "12:00", lunchEnd: "12:30" };
     // lunchMinutes：午休沒有刷卡，由系統依班別扣除。
     // start／end 為空的班別（如 P 班兼職）視為彈性班別：只顯示實際工時，不判定未滿、不計加班。
+    // segments：班表上的實際工作時段（不含午休與休息），用來計算請假時數（請假時段內的班表工作時間）。
     const defaultShifts = [
-      { name: "A", start: "08:30", end: "17:30", lunchMinutes: 60 },
-      { name: "B", start: "08:30", end: "17:00", lunchMinutes: 60 },
-      { name: "C", start: "08:20", end: "17:30", lunchMinutes: 70 },
-      { name: "P", start: "", end: "", lunchMinutes: 60 }
+      { name: "A", start: "08:30", end: "17:30", lunchMinutes: 60, segments: [{ start: "08:30", end: "12:30" }, { start: "13:30", end: "17:30" }] },
+      { name: "B", start: "08:30", end: "17:00", lunchMinutes: 60, segments: [{ start: "08:30", end: "12:30" }, { start: "13:30", end: "17:00" }] },
+      { name: "C", start: "08:20", end: "17:30", lunchMinutes: 70, segments: [{ start: "08:20", end: "10:20" }, { start: "10:30", end: "12:30" }, { start: "13:20", end: "15:20" }, { start: "15:30", end: "17:30" }] },
+      { name: "P", start: "", end: "", lunchMinutes: 60, segments: [] }
     ];
     let personShifts = loadPersonShifts();
+    let exemptNos = loadExemptNos();
     let shifts = loadShifts();
     let holidays;
 
@@ -772,8 +790,26 @@
         const end = isBlank(shift.end) ? "" : (/^\d{2}:\d{2}$/.test(String(shift.end)) ? shift.end : "17:00");
         const lunch = Number(shift.lunchMinutes);
         const lunchMinutes = Number.isFinite(lunch) && lunch >= 0 ? Math.round(lunch) : 0;
-        return { name, start, end, lunchMinutes };
+        const segments = parseSegments(shift.segments);
+        return segments === null ? { name, start, end, lunchMinutes } : { name, start, end, lunchMinutes, segments };
       }).filter(Boolean);
+    }
+
+    // 工作時段可用陣列 [{start, end}] 或文字「08:20-10:20,10:30-12:30」表示；
+    // 回傳 null 代表「沒有提供」（讀舊設定時用來補預設值），空陣列代表明確設定為沒有時段。
+    function parseSegments(value) {
+      if (value === undefined || value === null) return null;
+      const items = Array.isArray(value)
+        ? value.map((item) => [item?.start, item?.end])
+        : String(value).split(/[,，、\s]+/).filter(Boolean).map((text) => text.split(/[-~～－]/));
+      return items.map(([start, end]) => [String(start ?? "").trim(), String(end ?? "").trim()])
+        .filter(([start, end]) => /^\d{1,2}:\d{2}$/.test(start) && /^\d{1,2}:\d{2}$/.test(end))
+        .map(([start, end]) => ({ start: start.padStart(5, "0"), end: end.padStart(5, "0") }))
+        .filter((segment) => parseClockMinutes(segment.end) > parseClockMinutes(segment.start));
+    }
+
+    function formatSegments(segments) {
+      return (segments || []).map((segment) => segment.start + "-" + segment.end).join(",");
     }
 
     function loadPersonShifts() {
@@ -782,6 +818,16 @@
         return Array.isArray(saved) ? saved.filter((item) => item && item.name && item.shift) : [];
       } catch (error) {
         console.warn("人員班別對應讀取失敗", error);
+        return [];
+      }
+    }
+
+    function loadExemptNos() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(EXEMPT_STORAGE_KEY) || "[]");
+        return Array.isArray(saved) ? saved.map(normalizePersonText).filter(Boolean) : [];
+      } catch (error) {
+        console.warn("不判定考勤人員讀取失敗", error);
         return [];
       }
     }
@@ -805,11 +851,15 @@
     function loadShifts() {
       try {
         const saved = normalizeShiftList(JSON.parse(localStorage.getItem(SHIFT_STORAGE_KEY) || "null"));
-        if (saved.length) return saved;
+        // 舊設定沒有工作時段：同名的內建班別補上預設時段，HR 不用重設；其他班別給空陣列。
+        if (saved.length) return saved.map((shift) => shift.segments ? shift : {
+          ...shift,
+          segments: (defaultShifts.find((base) => base.name === shift.name)?.segments || []).map((segment) => ({ ...segment }))
+        });
       } catch (error) {
         console.warn("班別設定讀取失敗", error);
       }
-      return defaultShifts.map((shift) => ({ ...shift }));
+      return defaultShifts.map((shift) => ({ ...shift, segments: shift.segments.map((segment) => ({ ...segment })) }));
     }
 
     function saveShifts() {
@@ -817,7 +867,8 @@
         name: row.querySelector("[data-field=name]").value.trim() || "未命名班別",
         start: row.querySelector("[data-field=start]").value,
         end: row.querySelector("[data-field=end]").value,
-        lunchMinutes: row.querySelector("[data-field=lunch]").value
+        lunchMinutes: row.querySelector("[data-field=lunch]").value,
+        segments: row.querySelector("[data-field=segments]").value
       })));
       persistShifts();
       render();
@@ -832,6 +883,7 @@
           '<label class="shift-field"><span class="shift-field-label">起始時間</span><input data-field="start" type="time" value="' + shift.start + '" aria-label="班別起始時間"></label>' +
           '<label class="shift-field"><span class="shift-field-label">結束時間</span><input data-field="end" type="time" value="' + shift.end + '" aria-label="班別結束時間"></label>' +
           '<label class="shift-field"><span class="shift-field-label">午休(分)</span><input data-field="lunch" type="number" min="0" step="5" value="' + shift.lunchMinutes + '" aria-label="午休扣除分鐘"></label>' +
+          '<label class="shift-field shift-field-segments"><span class="shift-field-label">工作時段</span><input data-field="segments" type="text" value="' + escapeHtml(formatSegments(shift.segments)) + '" placeholder="例：08:30-12:30,13:30-17:30" aria-label="工作時段"></label>' +
           '<button class="button" type="button" data-remove-shift="' + index + '">刪除</button>' +
           '</div>';
       }).join("");
@@ -1190,6 +1242,7 @@
       const month = monthSelect.value;
       const overtimeLimit = getOvertimeLimit();
       const rows = rawRows.filter((row) => monthKey(row.date) === month);
+      const leaveIndex = buildLeaveIndex(leaveRecords);
       const groups = new Map();
 
       rows.forEach((row) => {
@@ -1211,6 +1264,8 @@
         let cumulativeOvertime = 0;
         let cumulativeLimitOvertime = 0;
         const noOvertimeTiers = { x1: 0, x134: 0, x167: 0 };
+        const exempt = isExemptPerson(person);
+        const personLeaves = leaveIndex.get(leavePersonKey(person.attendanceNo || person.employeeNo, person.name)) || new Map();
         const days = datesInMonth(month).map((date) => {
           const found = byDate.get(formatDate(date));
           const shift = getShiftForDay(person, date, found);
@@ -1218,18 +1273,30 @@
           const holiday = getHolidayForDate(date);
           const dayType = getDayType(date, holiday);
           const typhoonDay = dayType === "typhoon";
-          const holidayOvertime = dayType === "restHoliday" && Boolean(holiday);
-          // 平日颱風假不算考勤：單邊打卡不標異常（也不從檔案的出勤時間推算工時）。
+          const holidayOvertime = !exempt && dayType === "restHoliday" && Boolean(holiday);
+          const workday = dayType === "workday";
+          const requiredHours = shiftHours(shift);
+          // 請假只在工作日計時數：週六、週日、國定假日與平日颱風假都不算（客戶確認週末不算公假）。
+          const leave = workday ? computeLeaveForDay(personLeaves.get(formatDate(date)), shift) : { byType: {}, hours: 0, ranges: [] };
+          const leaveFullDay = leave.hours > 0 && requiredHours !== null && leave.hours >= requiredHours - 0.001;
+          const leaveNote = formatLeaveNote(leave.byType);
           const rawPunchIssue = getPunchIssue(found);
-          const punchIssue = typhoonDay ? "" : rawPunchIssue;
+          // 只請部分時數、當天卻完全沒打卡 → 其餘時間算上下班未打卡（客戶確認）。
+          const noPunchWithPartialLeave = workday && leave.hours > 0 && !leaveFullDay && Boolean(found) && !hasAnyPunch(found);
+          // 平日颱風假、不判定考勤人員、整天請假：不標未打卡（颱風假也不從檔案的出勤時間推算工時）。
+          const punchIssue = typhoonDay || exempt || leaveFullDay ? "" : noPunchWithPartialLeave ? "上下班未打卡" : rawPunchIssue;
           const missingPunch = Boolean(punchIssue);
           // 休息日／休假日改用表上的工作時段計算工時；P 班（彈性班別）維持原本做法。
           const restDaySchedule = (dayType === "restDay" || dayType === "restHoliday") && shiftHours(shift) !== null;
           const scheduleShift = restDaySchedule ? { ...shift, ...REST_DAY_SCHEDULE } : shift;
-          const countedTotalHours = found && !rawPunchIssue ? calculateShiftTotalHours(found, scheduleShift) : 0;
+          const rawTotalHours = found && !rawPunchIssue ? calculateShiftTotalHours(found, scheduleShift) : 0;
+          const countedTotalHours = leave.ranges.length && rawTotalHours > 0
+            ? Math.max(0, Math.round((rawTotalHours - punchedLeaveMinutes(found, leave.ranges, shift) / 60) * 10000) / 10000)
+            : rawTotalHours;
           // 遲到／早退、未出勤只在工作日（週一～五、非國定假日、非颱風假）判定；P 班沒有起迄，自然為 0。
-          const workday = dayType === "workday";
-          const { lateMinutes, earlyMinutes } = workday ? getLateEarlyMinutes(found, shift) : { lateMinutes: 0, earlyMinutes: 0 };
+          const { lateMinutes, earlyMinutes } = workday && !exempt && !leaveFullDay
+            ? getLateEarlyMinutes(found, shift, leave.ranges) : { lateMinutes: 0, earlyMinutes: 0 };
+          const leaveFields = { leaveByType: leave.byType, leaveHours: leave.hours, leaveFullDay, exempt };
           const lateEarlyNote = joinNotes(lateMinutes ? "遲到 " + lateMinutes + " 分" : "", earlyMinutes ? "早退 " + earlyMinutes + " 分" : "");
           if (missingPunch) {
             return {
@@ -1251,19 +1318,20 @@
               lateMinutes,
               earlyMinutes,
               noShow: false,
+              ...leaveFields,
               cumulativeOvertime,
               cumulativeLimitOvertime,
-              note: joinNotes(punchIssue, lateEarlyNote)
+              note: joinNotes(punchIssue, leaveNote, lateEarlyNote)
             };
           }
           // 如果沒有找到該日資料，或者總工時 (totalHours) 為 0，則判定為未上班/休假
           if (!found || countedTotalHours === 0) {
             // 未出勤只算「檔案有這天的資料列、但整天沒打卡」的工作日；沒有資料列的日子（例如檔案只到 11/11，
             // 11/12 之後）不算，否則部分月份的檔案會把月底每一天都算成請假／曠職。
-            const noShow = Boolean(found) && workday && !hasAnyPunch(found);
+            const noShow = Boolean(found) && workday && !hasAnyPunch(found) && !exempt && leave.hours === 0;
             // 有打卡但工時趨近 0（例如 08:15 進、08:15 出）也會落到這個分支；遲到／早退仍要保留，
             // 若一律歸零，這種實際只刷一次卡的日子會從異常匯總中消失（來源系統記為早退 9 小時）。
-            const punchedButZero = Boolean(found) && workday && hasAnyPunch(found);
+            const punchedButZero = Boolean(found) && workday && hasAnyPunch(found) && !exempt && !leaveFullDay;
             return {
               ...(found || {}),
               date,
@@ -1281,16 +1349,20 @@
               lateMinutes: punchedButZero ? lateMinutes : 0,
               earlyMinutes: punchedButZero ? earlyMinutes : 0,
               noShow,
+              ...leaveFields,
               cumulativeOvertime,
               cumulativeLimitOvertime,
-              note: holiday ? holiday.name + " / 未上班" : noShow ? NO_SHOW_LABEL : punchedButZero ? joinNotes("工時 0", lateEarlyNote) : "未上班 / 休假"
+              note: holiday ? holiday.name + " / 未上班"
+                : leaveFullDay ? leaveNote
+                : noShow ? NO_SHOW_LABEL
+                : punchedButZero ? joinNotes("工時 0", leaveNote, lateEarlyNote)
+                : joinNotes(exempt && workday && found ? "不判定考勤" : "未上班 / 休假", leaveNote)
             };
           }
-          const weekendOvertime = weekend;
+          const weekendOvertime = weekend && !exempt;
           // 彈性班別（P 班）shiftHours 為 null：假日／週末出勤也不計加班，只顯示實際工時。
-          const requiredHours = shiftHours(shift);
           const flexibleShift = requiredHours === null;
-          const overtimeHours = flexibleShift || typhoonDay ? 0
+          const overtimeHours = flexibleShift || typhoonDay || exempt ? 0
             : dayType === "restHoliday" ? restHolidayOvertimeHours(applyOvertimeRule(countedTotalHours))
             : dayType === "restDay" ? applyOvertimeRule(countedTotalHours)
             : calculateShiftOvertime(found, shift);
@@ -1300,8 +1372,10 @@
           // 月加班上限只看「不含休假日」：週日、國定假日的加班時數全部不計入（客戶確認）。
           if (dayType !== "restHoliday") cumulativeLimitOvertime += overtimeHours;
           // 未滿時數只在工作日判定：休息日／休假日沒有應上班時數（休假日更是固定計 8 小時），颱風假不計考勤。
-          const short = workday && !flexibleShift && countedTotalHours > 0 && countedTotalHours < requiredHours;
-          const dayNote = typhoonDay ? "颱風假出勤（不計考勤、不計加班）"
+          // 請假日：出勤＋請假時數達到應上班時數就不算未滿。
+          const short = workday && !flexibleShift && !exempt && countedTotalHours > 0 && countedTotalHours + leave.hours < requiredHours - 0.001;
+          const dayNote = exempt ? "不判定考勤"
+            : typhoonDay ? "颱風假出勤（不計考勤、不計加班）"
             : flexibleShift && !workday ? "彈性班別不計加班"
             : dayType === "restHoliday" ? (holiday ? holiday.name + "：" : "") + "休假日出勤，前 8 小時直接計 8 小時"
             : dayType === "restDay" ? "休息日出勤全數計加班"
@@ -1324,9 +1398,10 @@
             lateMinutes,
             earlyMinutes,
             noShow: false,
+            ...leaveFields,
             cumulativeOvertime,
             cumulativeLimitOvertime,
-            note: joinNotes(dayNote, lateEarlyNote)
+            note: joinNotes(dayNote, leaveNote, lateEarlyNote)
           };
         });
         return {
@@ -1344,11 +1419,19 @@
           overtimeMultipliedTotal: Math.round(days.reduce((sum, day) => sum + (day.overtimeMultiplied || 0), 0) * 100) / 100,
           // 上限判斷用「不含休假日」的月加班；含休假日的 overtimeTotal 只做顯示。
           overLimit: cumulativeLimitOvertime > overtimeLimit,
-          anomalies: summarizeAnomalies(days)
+          anomalies: summarizeAnomalies(days),
+          exempt,
+          leaveTotals: days.reduce((totals, day) => {
+            Object.entries(day.leaveByType || {}).forEach(([type, hours]) => {
+              totals[type] = Math.round(((totals[type] || 0) + hours) * 100) / 100;
+            });
+            return totals;
+          }, {})
         };
       }).sort(comparePeople);
 
-      return { people, overtimeLimit };
+      const leaveTypes = sortLeaveTypes(people.flatMap((person) => Object.keys(person.leaveTotals)));
+      return { people, overtimeLimit, leaveTypes };
     }
 
     const NO_SHOW_LABEL = "未出勤（請假／曠職待確認）";
@@ -1361,18 +1444,182 @@
       return Boolean(row && (row.start1 || row.end1 || row.start2 || row.end2));
     }
 
-    // 遲到 = 第一筆上班打卡晚於班別起始；早退 = 最後一筆下班打卡早於班別結束。寬限 0 分鐘（與來源系統一致）。
+    // 遲到 = 第一筆上班打卡晚於「應到時間」；早退 = 最後一筆下班打卡早於「應退時間」。寬限 0 分鐘，
+    // 直接用時間差（中間的午休不另外扣，客戶確認），與人臉辨識機一致。
+    // 請假：請假時段蓋住上班時間 → 應到時間改為請假結束；蓋住下班時間 → 應退時間改為請假開始。
+    // 例：B 班 08:30～12:30 特休、13:29 打卡 → 遲到 59 分；C 班 13:20 起特休、12:35 離開 → 早退 45 分。
     // 單邊打卡：有上班卡才算遲到、有下班卡才算早退。
-    function getLateEarlyMinutes(row, shift) {
+    function getLateEarlyMinutes(row, shift, leaveRanges = []) {
       const shiftStart = parseClockMinutes(shift?.start);
       const shiftEnd = parseClockMinutes(shift?.end);
       if (!row || shiftStart === null || shiftEnd === null) return { lateMinutes: 0, earlyMinutes: 0 };
+      let expectedStart = shiftStart;
+      let expectedEnd = shiftEnd;
+      const ranges = [...leaveRanges].sort((a, b) => a[0] - b[0]);
+      ranges.forEach(([from, to]) => { if (from <= expectedStart && to > expectedStart) expectedStart = to; });
+      [...ranges].reverse().forEach(([from, to]) => { if (to >= expectedEnd && from < expectedEnd) expectedEnd = from; });
+      if (expectedStart >= expectedEnd) return { lateMinutes: 0, earlyMinutes: 0 };
       const start = parseClockMinutes(row.start1 || row.start2);
       const ends = [row.end1, row.end2].map(parseClockMinutes).filter((value) => value !== null);
       return {
-        lateMinutes: start !== null && start > shiftStart ? start - shiftStart : 0,
-        earlyMinutes: ends.length && Math.max(...ends) < shiftEnd ? shiftEnd - Math.max(...ends) : 0
+        lateMinutes: start !== null && start > expectedStart ? start - expectedStart : 0,
+        earlyMinutes: ends.length && Math.max(...ends) < expectedEnd ? expectedEnd - Math.max(...ends) : 0
       };
+    }
+
+    // 「12:30」「287:59」「2:3」這類時長轉分鐘；格式不對回傳 null。
+    function parseDurationMinutes(value) {
+      const match = String(value ?? "").trim().match(/^(\d+):(\d{1,2})$/);
+      return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+    }
+
+    function addDays(date, days) {
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+    }
+
+    // 請假明細（人臉辨識系統的異常匯出）：每列一筆請假，跨天的假展開成每天一筆 {from, to}（當天分鐘數）。
+    // 檔案沒有「結束日期」欄時，用「考勤日期＋開始時間＋總時長」推算結束時間（例：00:00 起 287:59 → 第 12 天 23:59）。
+    // 「自由加班」等含「加班」的紀錄不是請假，略過。
+    function parseLeaveSheet(workbook) {
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false });
+      const typeNames = ["異常", "假別", "例外情況"];
+      const headerIndex = rows.findIndex((row) => Array.isArray(row)
+        && ["姓名", "開始時間"].every((title) => row.some((cell) => normalizeHeader(cell) === title))
+        && row.some((cell) => typeNames.includes(normalizeHeader(cell))));
+      if (headerIndex === -1) return null;
+      const header = rows[headerIndex].map((cell) => normalizeHeader(cell));
+      const col = (...names) => header.findIndex((cell) => names.includes(cell));
+      const idx = {
+        no: col("考勤號碼", "員工編號", "員工序號", "工號"), name: col("姓名"), type: col(...typeNames),
+        startTime: col("開始時間"), endTime: col("結束時間"), total: col("總時長"), effective: col("有效時長"),
+        startDate: col("考勤日期", "開始日期", "日期"), endDate: col("結束日期")
+      };
+      const records = [];
+      let leaveRows = 0;
+      let skipped = 0;
+      rows.slice(headerIndex + 1).forEach((row) => {
+        const name = normalizePersonText(row[idx.name]);
+        const type = String(row[idx.type] ?? "").trim();
+        if (!name || !type) return;
+        if (type.includes("加班")) { skipped += 1; return; }
+        const startDate = excelDateToDate(row[idx.startDate]);
+        const startMin = parseClockMinutes(row[idx.startTime]);
+        if (!startDate || startMin === null) { skipped += 1; return; }
+        const endTimeMin = parseClockMinutes(row[idx.endTime]);
+        const explicitEndDate = idx.endDate === -1 ? null : excelDateToDate(row[idx.endDate]);
+        const total = parseDurationMinutes(row[idx.total]);
+        let endDate;
+        let endMin;
+        if (explicitEndDate && endTimeMin !== null) {
+          endDate = explicitEndDate;
+          endMin = endTimeMin;
+        } else if (total !== null) {
+          const endAbsolute = startMin + total;
+          endDate = addDays(startDate, Math.floor(endAbsolute / 1440));
+          endMin = endAbsolute % 1440;
+        } else if (endTimeMin !== null) {
+          endDate = startDate;
+          endMin = endTimeMin;
+        } else { skipped += 1; return; }
+        leaveRows += 1;
+        const singleDay = formatDate(startDate) === formatDate(endDate);
+        const effectiveMinutes = singleDay ? parseDurationMinutes(row[idx.effective]) : null;
+        for (let day = startDate; day <= endDate; day = addDays(day, 1)) {
+          const from = formatDate(day) === formatDate(startDate) ? startMin : 0;
+          // 23:59 視為當天結束（24:00），避免最後一分鐘算不到。
+          const lastMin = endMin === 1439 ? 1440 : endMin;
+          const to = formatDate(day) === formatDate(endDate) ? lastMin : 1440;
+          if (to > from) records.push({ no: normalizePersonText(row[idx.no]), name, type, date: formatDate(day), from, to, effectiveMinutes });
+        }
+      });
+      return { records, leaveRows, skipped };
+    }
+
+    function leavePersonKey(no, name) {
+      return normalizePersonText(no) + "|" + normalizePersonText(name);
+    }
+
+    // 依「考勤號碼＋姓名」與日期建立索引：Map(人員 → Map(日期 → 請假紀錄陣列))。
+    function buildLeaveIndex(records) {
+      const index = new Map();
+      (records || []).forEach((record) => {
+        const key = leavePersonKey(record.no, record.name);
+        if (!index.has(key)) index.set(key, new Map());
+        const byDate = index.get(key);
+        if (!byDate.has(record.date)) byDate.set(record.date, []);
+        byDate.get(record.date).push(record);
+      });
+      return index;
+    }
+
+    function shiftSegmentMinutes(shift) {
+      return (shift?.segments || []).map((segment) => [parseClockMinutes(segment.start), parseClockMinutes(segment.end)])
+        .filter(([start, end]) => start !== null && end !== null && end > start);
+    }
+
+    function mergeRanges(ranges) {
+      return [...ranges].sort((a, b) => a[0] - b[0]).reduce((merged, [from, to]) => {
+        const last = merged[merged.length - 1];
+        if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+        else merged.push([from, to]);
+        return merged;
+      }, []);
+    }
+
+    // 請假時數 = 請假時段內的班表工作時間（不含午休與休息）。C 班 13:20～17:30 → 4 小時；B 班整天 → 7.5 小時。
+    // 班別沒有工作時段（P 班）時，單日請假改用檔案的「有效時長」。
+    function computeLeaveForDay(leaves, shift) {
+      const segments = shiftSegmentMinutes(shift);
+      const minutesByType = {};
+      const ranges = [];
+      (leaves || []).forEach((leave) => {
+        const minutes = segments.length
+          ? segments.reduce((sum, [start, end]) => sum + Math.max(0, Math.min(end, leave.to) - Math.max(start, leave.from)), 0)
+          : (leave.effectiveMinutes || 0);
+        if (minutes <= 0) return;
+        minutesByType[leave.type] = (minutesByType[leave.type] || 0) + minutes;
+        ranges.push([leave.from, leave.to]);
+      });
+      const byType = {};
+      Object.entries(minutesByType).forEach(([type, minutes]) => { byType[type] = Math.round(minutes / 60 * 100) / 100; });
+      const totalMinutes = Object.values(minutesByType).reduce((sum, minutes) => sum + minutes, 0);
+      return { byType, hours: Math.round(totalMinutes / 60 * 100) / 100, ranges: mergeRanges(ranges) };
+    }
+
+    // 請假時段若落在打卡區間內（例如中途外出請假、請假後仍留在公司），要從出勤工時扣掉，
+    // 否則「出勤＋請假」會重複計算，未滿時數就判斷不出來。
+    function punchedLeaveMinutes(row, ranges, shift) {
+      const start = parseClockMinutes(row?.start1 || row?.start2);
+      const ends = [row?.end1, row?.end2].map(parseClockMinutes).filter((value) => value !== null);
+      if (start === null || !ends.length) return 0;
+      const end = Math.max(...ends);
+      const segments = shiftSegmentMinutes(shift);
+      return ranges.reduce((sum, [from, to]) => sum + segments.reduce((inner, [segStart, segEnd]) =>
+        inner + Math.max(0, Math.min(segEnd, to, end) - Math.max(segStart, from, start)), 0), 0);
+    }
+
+    const LEAVE_TYPE_ORDER = ["特休", "病假", "事假", "公假", "喪假", "婚假", "產假", "陪產假", "生理假", "家庭照顧假", "補休"];
+
+    function sortLeaveTypes(types) {
+      const rank = (type) => { const index = LEAVE_TYPE_ORDER.indexOf(type); return index === -1 ? LEAVE_TYPE_ORDER.length : index; };
+      return [...new Set(types)].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "zh-Hant"));
+    }
+
+    function formatLeaveNote(byType) {
+      return sortLeaveTypes(Object.keys(byType || {})).map((type) => `${type} ${formatHours(byType[type])} 小時`).join("；");
+    }
+
+    // 每位員工的請假匯總：每種假別一行（客戶要求「右邊分兩行」）；沒有請假回傳空陣列。
+    function leaveItems(totals) {
+      return sortLeaveTypes(Object.keys(totals || {})).map((type) => [type, `${formatHours(totals[type])} 小時`]);
+    }
+
+    // 不判定考勤人員（例如老闆）：照常顯示打卡與請假，但不判定遲到、早退、未打卡、未滿、未出勤，也不計加班。
+    // 名單只存在瀏覽器（考勤號碼），程式裡不寫任何員工資料。
+    function isExemptPerson(person) {
+      const numbers = [person?.attendanceNo, person?.employeeNo].map(normalizePersonText).filter(Boolean);
+      return numbers.some((number) => exemptNos.includes(number));
     }
 
     function summarizeAnomalies(days) {
@@ -1382,8 +1629,8 @@
         lateMinutes: sum((day) => day.lateMinutes || 0),
         earlyCount: days.filter((day) => day.earlyMinutes > 0).length,
         earlyMinutes: sum((day) => day.earlyMinutes || 0),
-        missingStart: days.filter((day) => day.punchIssue === "上班未打卡").length,
-        missingEnd: days.filter((day) => day.punchIssue === "下班未打卡").length,
+        missingStart: days.filter((day) => day.punchIssue === "上班未打卡" || day.punchIssue === "上下班未打卡").length,
+        missingEnd: days.filter((day) => day.punchIssue === "下班未打卡" || day.punchIssue === "上下班未打卡").length,
         shortDays: days.filter((day) => day.short).length,
         noShowDays: days.filter((day) => day.noShow).length
       };
@@ -1484,6 +1731,7 @@
         detailBody.innerHTML = `<tr><td colspan="17" class="empty">尚無人員資料</td></tr>`;
         detailFoot.innerHTML = "";
         anomalySummary.innerHTML = "";
+        leaveSummary.innerHTML = "";
         detailTitle.textContent = "每日明細";
         detailSubtitle.textContent = "列出整個月份每日狀態";
         monthShiftSelect.innerHTML = "";
@@ -1505,8 +1753,8 @@
       monthOvertimeBadge.className = `badge ${person.overLimit ? "danger" : "ok"}`;
 
       detailBody.innerHTML = person.days.map((day) => {
-        const status = day.missingPunch ? day.punchIssue : day.absent ? (day.holiday ? (day.holiday.type === "typhoon" ? "颱風假" : "國定假日") : "未上班 / 休假") : day.typhoonDay ? "颱風假出勤" : day.holidayOvertime ? "國定假日加班" : day.weekendOvertime ? "週末加班" : day.short ? "未滿時數" : "正常";
-        const statusClass = day.missingPunch ? "danger" : day.absent || day.typhoonDay ? "warn" : day.holidayOvertime || day.weekendOvertime || day.short ? "danger" : "ok";
+        const status = day.missingPunch ? day.punchIssue : day.leaveFullDay ? "請假" : day.absent ? (day.holiday ? (day.holiday.type === "typhoon" ? "颱風假" : "國定假日") : "未上班 / 休假") : day.typhoonDay ? "颱風假出勤" : day.holidayOvertime ? "國定假日加班" : day.weekendOvertime ? "週末加班" : day.short ? "未滿時數" : "正常";
+        const statusClass = day.missingPunch ? "danger" : day.leaveFullDay || day.absent || day.typhoonDay ? "warn" : day.holidayOvertime || day.weekendOvertime || day.short ? "danger" : "ok";
         const rowClass = [day.missingPunch ? "missing-end" : "", day.absent ? "absent" : "", day.short ? "short" : "", day.overtimeHours > 0 ? "overtime" : "", day.cumulativeLimitOvertime > overtimeLimit ? "over-limit" : ""].join(" ");
         const tierCell = (value) => `<td class="overtime-cell">${value ? formatHours(value) : ""}</td>`;
         return `
@@ -1535,7 +1783,13 @@
         <tr class="summary-row"><td colspan="9"><strong>原加班時數合計</strong></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(tiers.x134)}</strong></td><td><strong>${formatHours(tiers.x167)}</strong></td><td><strong>${formatHours(tiers.x1)}</strong></td><td></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(person.overtimeLimitTotal)}</strong></td><td></td></tr>
         <tr class="summary-row"><td colspan="13"><strong>加班倍數後合計</strong></td><td><strong>${formatHours(person.overtimeMultipliedTotal)}</strong></td><td colspan="3"></td></tr>`;
       // 異常匯總放在表格外：表格最小寬 1080px 會橫向捲動，放在表尾時窄視窗會被切掉一半。
-      anomalySummary.innerHTML = `<strong>異常匯總：</strong>` + anomalyItems(person.anomalies)
+      // 請假匯總：每種假別一行（客戶要求「分兩行」，不合併成單一請假時數）。
+      const personLeaveItems = leaveItems(person.leaveTotals);
+      leaveSummary.innerHTML = `<strong>請假匯總：</strong>` + (personLeaveItems.length
+        ? personLeaveItems.map(([type, value]) => `<div class="leave-line">${escapeHtml(type)} <strong>${escapeHtml(value)}</strong></div>`).join("")
+        : (leaveRecords.length ? "無" : "尚未匯入請假明細"));
+      anomalySummary.innerHTML = (person.exempt ? `<strong>不判定考勤人員</strong>（不判定遲到、早退、未打卡、未滿、未出勤，也不計加班）<br>` : "")
+        + `<strong>異常匯總：</strong>` + anomalyItems(person.anomalies)
         .map(([label, value]) => `<span class="anomaly-item">${escapeHtml(label)} <strong>${escapeHtml(value)}</strong></span>`).join("");
 detailBody.querySelectorAll(".shift-select").forEach((select) => {
         select.innerHTML = getAvailableShifts().map((shift) => '<option value="' + escapeHtml(shift.name) + '">' + escapeHtml(shift.name) + '</option>').join("");
@@ -1678,6 +1932,42 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
         (unknown.length ? `班別 ${unknown.join("、")} 不在班別設定中，這些人會改用第一個班別。` : "");
     }
 
+    function renderExemptStatus() {
+      exemptInput.value = exemptNos.join(",");
+      exemptStatus.textContent = exemptNos.length ? `目前 ${exemptNos.length} 人不判定考勤。` : "目前沒有不判定考勤的人員。";
+    }
+
+    exemptInput.addEventListener("change", () => {
+      exemptNos = [...new Set(exemptInput.value.split(/[,，、\s]+/).map(normalizePersonText).filter(Boolean))];
+      try {
+        localStorage.setItem(EXEMPT_STORAGE_KEY, JSON.stringify(exemptNos));
+      } catch (error) {
+        console.warn("不判定考勤人員儲存失敗", error);
+      }
+      renderExemptStatus();
+      render();
+    });
+
+    leaveInput.addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = parseLeaveSheet(readWorkbookFile(await file.arrayBuffer(), file.name));
+        if (!parsed) {
+          leaveStatus.textContent = "找不到含「姓名」「開始時間」「異常」的標題列，請假明細未匯入。";
+          return;
+        }
+        leaveRecords = parsed.records;
+        leaveStatus.textContent = `已匯入請假明細 ${parsed.leaveRows} 筆` + (parsed.skipped ? `（略過非請假紀錄 ${parsed.skipped} 筆，例如自由加班）` : "");
+        render();
+      } catch (error) {
+        console.warn("請假明細匯入失敗", error);
+        leaveStatus.textContent = "請假明細匯入失敗，請確認檔案格式。";
+      } finally {
+        leaveInput.value = "";
+      }
+    });
+
     personShiftInput.addEventListener("change", async (event) => {
       const file = event.target.files[0];
       if (!file) return;
@@ -1711,7 +2001,9 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
 
     function getReportDayStatus(day, overtimeLimit) {
       const overLimit = day.cumulativeLimitOvertime > overtimeLimit;
-      const baseStatus = day.absent
+      const baseStatus = day.leaveFullDay && !day.missingPunch
+        ? "請假"
+        : day.absent
         ? (day.holiday ? (day.holiday.type === "typhoon" ? "颱風假" : "國定假日") : "未上班 / 休假")
         : day.missingPunch
           ? day.punchIssue
@@ -1766,14 +2058,16 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
       const usedSheetNames = new Set();
 
       // 第一張「異常匯總」總表：每人一列，方便一次看全公司；個人工作表最下方另有同樣的匯總。
-      const overviewHeaders = ["考勤號碼", "員工序號", "姓名", "班別", "遲到次數", "遲到分鐘", "早退次數", "早退分鐘", "上班未打卡", "下班未打卡", "未滿時數(天)", NO_SHOW_LABEL + "(天)", "原加班時數", "1.34倍時數", "1.67倍時數", "1倍時數", "加班倍數後", "月加班(不含休假日)"];
+      const overviewHeaders = ["考勤號碼", "員工序號", "姓名", "班別", "遲到次數", "遲到分鐘", "早退次數", "早退分鐘", "上班未打卡", "下班未打卡", "未滿時數(天)", NO_SHOW_LABEL + "(天)", "原加班時數", "1.34倍時數", "1.67倍時數", "1倍時數", "加班倍數後", "月加班(不含休假日)",
+        ...report.leaveTypes.map((type) => `${type}(小時)`)];
       const overviewRows = [[`月份：${monthSelect.value}`], overviewHeaders];
       report.people.forEach((person) => {
         const a = person.anomalies;
         overviewRows.push([person.attendanceNo || "", person.employeeNo || "", person.name, personShiftLabel(person).replace(/^班別 /, ""),
           a.lateCount, a.lateMinutes, a.earlyCount, a.earlyMinutes, a.missingStart, a.missingEnd, a.shortDays, a.noShowDays,
           formatHours(person.overtimeTotal), formatHours(person.overtimeTierTotals.x134), formatHours(person.overtimeTierTotals.x167),
-          formatHours(person.overtimeTierTotals.x1), formatHours(person.overtimeMultipliedTotal), formatHours(person.overtimeLimitTotal)]);
+          formatHours(person.overtimeTierTotals.x1), formatHours(person.overtimeMultipliedTotal), formatHours(person.overtimeLimitTotal),
+          ...report.leaveTypes.map((type) => person.leaveTotals[type] ? formatHours(person.leaveTotals[type]) : "")]);
       });
       const overviewSheet = XLSX.utils.aoa_to_sheet(overviewRows);
       Object.keys(overviewSheet).forEach((address) => {
@@ -1856,6 +2150,19 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
         rows.push(anomalyTitle);
         styles.push(headers.map(() => summaryStyle));
         anomalyItems(person.anomalies).forEach(([label, value]) => {
+          const row = new Array(headers.length).fill("");
+          row[0] = label;
+          row[2] = value;
+          rows.push(row);
+          styles.push(headers.map(() => normalStyle));
+        });
+        // 請假匯總：每種假別一列（客戶要求「分兩行」）；沒有請假寫「無」。
+        const leaveTitle = new Array(headers.length).fill("");
+        leaveTitle[0] = "請假匯總";
+        rows.push(leaveTitle);
+        styles.push(headers.map(() => summaryStyle));
+        const personLeaveRows = leaveItems(person.leaveTotals);
+        (personLeaveRows.length ? personLeaveRows : [["無", ""]]).forEach(([label, value]) => {
           const row = new Array(headers.length).fill("");
           row[0] = label;
           row[2] = value;
@@ -2094,6 +2401,7 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
     }
 
     renderPersonShiftStatus();
+    renderExemptStatus();
     renderEmpty();
     showView("importView");
   </script>
