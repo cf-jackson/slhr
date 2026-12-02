@@ -21,7 +21,8 @@ const functions = [
   'getInspectionStatus', 'getAdjustedInspectionEnd', 'loadWorkbook', 'readWorkbookFile',
   'parseSegments', 'formatSegments', 'parseDurationMinutes', 'addDays', 'parseLeaveSheet', 'leavePersonKey',
   'buildLeaveIndex', 'shiftSegmentMinutes', 'mergeRanges', 'computeLeaveForDay', 'punchedLeaveMinutes',
-  'sortLeaveTypes', 'formatLeaveNote', 'leaveItems', 'isExemptPerson'
+  'sortLeaveTypes', 'formatLeaveNote', 'leaveItems', 'isExemptPerson', 'normalizeLeaveTypeList',
+  'collectSettingsBackup', 'readSettingsBackup'
 ];
 
 function harness() {
@@ -37,7 +38,8 @@ function harness() {
     Date, Blob, console, TextDecoder,
     defaultShifts: defaults, shifts: defaults.map((s) => ({ ...s })),
     shiftOverrides: {}, personShifts: [], leaveRecords: [], exemptNos: [],
-    LEAVE_TYPE_ORDER: ['特休', '病假', '事假', '公假', '喪假', '婚假', '產假', '陪產假', '生理假', '家庭照顧假', '補休'], DEFAULT_OVERTIME_LIMIT: 54, REST_DAY_SCHEDULE: { start: '08:00', end: '16:30', lunchMinutes: 30, lunchStart: '12:00', lunchEnd: '12:30' }, NO_SHOW_LABEL: '未出勤（請假／曠職待確認）', rawRows: [], selectedEmployeeKey: '',
+    leaveTypes: ['特休', '補休', '無薪假', '颱風假', '公假', '公傷假', '事假', '家庭照顧假', '病假', '生理假', '婚假', '陪產(檢)假', '產假', '喪假'],
+    SETTINGS_BACKUP_APP: 'HR月結考勤檢核', DEFAULT_OVERTIME_LIMIT: 54, REST_DAY_SCHEDULE: { start: '08:00', end: '16:30', lunchMinutes: 30, lunchStart: '12:00', lunchEnd: '12:30' }, NO_SHOW_LABEL: '未出勤（請假／曠職待確認）', rawRows: [], selectedEmployeeKey: '',
     monthSelect: { value: '2026-09' }, overtimeLimitInput: { value: '54' },
     floorOvertimeCheckbox: { checked: true }, weekdays: ['日', '一', '二', '三', '四', '五', '六'],
     getHolidayForDate: () => null, updateMonthOptions() {}, render() {},
@@ -86,6 +88,16 @@ function input(day, period, start = '08:30', end = '17:30', extra = {}) {
   return row;
 }
 
+// 個人表與總表的欄位位置會隨假別數量改變，一律用標題（第 2 列，索引 1）找欄位。
+function colOf(sheet, title) {
+  for (let c = 0; c < 200; c += 1) if (sheet[`1:${c}`]?.v === title) return c;
+  throw new Error('找不到欄位：' + title);
+}
+
+function cells(sheet, row, titles) {
+  return titles.map((title) => sheet[`${row}:${colOf(sheet, title)}`]?.v);
+}
+
 function load(c, rows) {
   c.loadWorkbook({ SheetNames: ['data'], Sheets: { data: rows } });
   return c.getReport().people[0].days;
@@ -118,14 +130,16 @@ test('import mapping drives shifts, overtime multiplier and both export shift co
   }
   // B 表：加班時數後接三段倍數時數，再接「加班倍數後」；每位員工下方有兩列合計（9 月 30 天 → 第 32、33 列）。
   const b = exports[0].sheets[1];
-  assert.deepEqual([11, 12, 13, 14, 15, 16, 17].map((col) => b[`1:${col}`].v),
-    ['加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '加班倍數後', '月加班累計(含休假日)', '月加班累計(不含休假日)']);
-  assert.deepEqual([11, 12, 13, 14, 15].map((col) => b[`2:${col}`].v), ['2', '2', '', '', '2.68']);
+  // 欄位順序：合計小時 → 綠色假別欄（14 種）→ 加班時數與三段倍數 → 兩種月加班累計 → 備註
+  const totalCol = colOf(b, '合計小時');
+  assert.equal(b[`1:${totalCol + 1}`].v, '特休');
+  assert.equal(b[`1:${totalCol + 14}`].v, '喪假');
+  assert.equal(b[`1:${totalCol + 15}`].v, '加班時數');
+  assert.deepEqual(cells(b, 2, ['加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '加班倍數後']), ['2', '2', '', '', '2.68']);
   assert.equal(b['32:0'].v, '原加班時數合計');
-  assert.equal(b['32:11'].v, '2');
-  assert.equal(b['32:12'].v, '2');
+  assert.deepEqual(cells(b, 32, ['加班時數', '1.34倍時數']), ['2', '2']);
   assert.equal(b['33:0'].v, '加班倍數後合計');
-  assert.equal(b['33:15'].v, '2.68');
+  assert.deepEqual(cells(b, 33, ['加班倍數後']), ['2.68']);
 });
 
 test('re-import replaces affected month overrides but permits later manual changes', () => {
@@ -560,11 +574,12 @@ test('monthly overtime keeps two totals; the limit uses the one without rest hol
     ['原加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '加班倍數後', '月加班(不含休假日)']);
   assert.deepEqual([12, 13, 14, 15, 16, 17].map((col) => overview[`2:${col}`].v), ['66', '28', '30', '8', '95.62', '58']);
   // 個人表：9/6 週日（第 7 列）1 倍 8 小時；9/19 週六（第 20 列）超過上限的備註
-  assert.deepEqual([11, 12, 13, 14, 15, 16, 17].map((col) => sheet[`7:${col}`].v), ['8', '', '', '8', '8', '24', '16']);
-  assert.match(sheet['20:18'].v, /月加班已超過上限/);
-  assert.doesNotMatch(sheet['18:18'].v, /月加班已超過上限/);               // 9/17：含休假日已 58，但不含才 50
-  assert.deepEqual([11, 12, 13, 14, 16, 17].map((col) => sheet[`32:${col}`].v), ['66', '28', '30', '8', '66', '58']);
-  assert.equal(sheet['33:15'].v, '95.62');
+  const overtimeTitles = ['加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '加班倍數後', '月加班累計(含休假日)', '月加班累計(不含休假日)'];
+  assert.deepEqual(cells(sheet, 7, overtimeTitles), ['8', '', '', '8', '8', '24', '16']);
+  assert.match(cells(sheet, 20, ['備註'])[0], /月加班已超過上限/);
+  assert.doesNotMatch(cells(sheet, 18, ['備註'])[0], /月加班已超過上限/);   // 9/17：含休假日已 58，但不含才 50
+  assert.deepEqual(cells(sheet, 32, ['加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '月加班累計(含休假日)', '月加班累計(不含休假日)']), ['66', '28', '30', '8', '66', '58']);
+  assert.deepEqual(cells(sheet, 33, ['加班倍數後']), ['95.62']);
   callbacks.A();                                                            // 隱藏的 A 表仍可產出
 });
 
@@ -710,19 +725,85 @@ test('leave summary is listed one type per line on screen data and in both expor
   c.leaveRecords = [leave(1, '特休', '08:30', '12:30'), leave(2, '病假', '13:30', '24:00'), leave(3, '特休', '13:30', '24:00')];
   load(c, [input(1, 'A', '13:30', '17:30'), input(2, 'A', '08:30', '12:30'), input(3, 'A', '08:30', '12:30')]);
   const report = c.getReport();
-  assert.deepEqual(Array.from(report.leaveTypes), ['特休', '病假']);
+  // 假別欄固定列出設定清單的全部 14 種（沒請也有欄位），不只當月出現的
+  assert.equal(report.leaveTypes.length, 14);
+  assert.deepEqual(Array.from(report.leaveTypes.slice(0, 3)), ['特休', '補休', '無薪假']);
   assert.deepEqual(Array.from(c.leaveItems(report.people[0].leaveTotals), (x) => Array.from(x)), [['特休', '8 小時'], ['病假', '4 小時']]);
   callbacks.B();
   const [overview, sheet] = exports[0].sheets;
-  // 總表：既有 18 欄之後，每種假別各一欄
+  // 總表：既有 18 欄之後，固定 14 個假別欄（依設定順序）
   assert.equal(overview['1:18'].v, '特休(小時)');
-  assert.equal(overview['1:19'].v, '病假(小時)');
-  assert.equal(overview['2:18'].v, '8');
-  assert.equal(overview['2:19'].v, '4');
+  assert.equal(overview['1:19'].v, '補休(小時)');
+  assert.deepEqual(cells(overview, 2, ['特休(小時)', '補休(小時)', '病假(小時)']), ['8', '', '4']);
+  // 個人表：綠色假別欄每天的時數，以及「原加班時數合計」列的假別月合計
+  assert.deepEqual(cells(sheet, 2, ['特休', '病假']), ['4', '']);     // 9/1 上午特休 4 小時
+  assert.deepEqual(cells(sheet, 3, ['特休', '病假']), ['', '4']);     // 9/2 下午病假 4 小時
+  assert.deepEqual(cells(sheet, 32, ['特休', '病假', '補休']), ['8', '4', '']);
   // 個人表：30 天（2～31）→ 加班合計（32、33）→ 異常匯總（34～40）→ 請假匯總標題（41）→ 每種假別一列
   assert.equal(sheet['41:0'].v, '請假匯總');
   assert.deepEqual([sheet['42:0'].v, sheet['42:2'].v], ['特休', '8 小時']);
   assert.deepEqual([sheet['43:0'].v, sheet['43:2'].v], ['病假', '4 小時']);
+});
+
+test('export: punch-2 columns are hidden (not deleted) and every leave cell is green', () => {
+  const { context: c, callbacks, exports } = harness();
+  c.leaveRecords = [leave(1, '特休', '08:30', '12:30')];
+  load(c, [input(1, 'A', '13:30', '17:30'), input(2, 'A')]);
+  callbacks.B();
+  const sheet = exports[0].sheets[1];
+  const start2 = colOf(sheet, '上班2');
+  const end2 = colOf(sheet, '下班2');
+  assert.equal(sheet['!cols'][start2].hidden, true);
+  assert.equal(sheet['!cols'][end2].hidden, true);
+  assert.notEqual(sheet['!cols'][colOf(sheet, '上班1')].hidden, true);
+  const leaveCol = colOf(sheet, '特休');
+  const lastLeaveCol = colOf(sheet, '喪假');
+  // 標題、有值的格子、空白格子、合計列、異常匯總列都要綠底
+  [1, 2, 3, 32, 36].forEach((row) => {
+    [leaveCol, lastLeaveCol].forEach((col) => assert.equal(sheet[`${row}:${col}`]?.s?.fill?.fgColor?.rgb, '00B050', `第 ${row} 列第 ${col} 欄`));
+  });
+  assert.notEqual(sheet[`2:${colOf(sheet, '加班時數')}`].s?.fill?.fgColor?.rgb, '00B050');   // 非假別欄不是綠色
+});
+
+test('leave type list is configurable; types outside the list are appended and reported', () => {
+  const { context: c, callbacks, exports } = harness();
+  c.leaveTypes = ['病假', '特休'];
+  c.leaveRecords = [leave(1, '特休', '08:30', '12:30'), leave(2, '天災假', '08:30', '12:30')];
+  load(c, [input(1, 'A', '13:30', '17:30'), input(2, 'A', '13:30', '17:30')]);
+  const report = c.getReport();
+  assert.deepEqual(Array.from(report.leaveTypes), ['病假', '特休', '天災假']);
+  assert.deepEqual(Array.from(report.unknownLeaveTypes), ['天災假']);
+  callbacks.B();
+  const sheet = exports[0].sheets[1];
+  const totalCol = colOf(sheet, '合計小時');
+  assert.deepEqual([1, 2, 3, 4].map((offset) => sheet[`1:${totalCol + offset}`].v), ['病假', '特休', '天災假', '加班時數']);
+  assert.deepEqual(cells(sheet, 32, ['特休', '天災假']), ['4', '4']);
+  assert.deepEqual(Array.from(c.normalizeLeaveTypeList([' 特休 ', '', '病假', '特休'])), ['特休', '病假']);
+});
+
+test('people without any shift mapping are listed so HR can fix them', () => {
+  const { context: c } = harness();
+  const row = (no, name, day, period) => ({ 姓名: name, 工號: no, 日期: new Date(2026, 8, day), 上班1: '08:30', 下班1: '17:30', ...(period ? { 對應時段: period } : {}) });
+  c.personShifts = [{ no: '9003', name: '丙', shift: 'C' }];
+  c.exemptNos = ['9004'];
+  c.loadWorkbook({ SheetNames: ['d'], Sheets: { d: [row('9001', '甲', 1), row('9002', '乙', 1, 'B'), row('9003', '丙', 1), row('9004', '丁', 1)] } });
+  const report = c.getReport();
+  // 甲：考勤檔沒對應時段、對應表也沒有 → 提示；乙有對應時段、丙在對應表、丁不判定考勤 → 不提示
+  assert.deepEqual(Array.from(report.unmappedPeople, (p) => p.name), ['甲']);
+});
+
+test('settings backup: only hr- settings are exported; restore validates the file', () => {
+  const { context: c } = harness();
+  const store = { 'hr-shifts-v2': '[{"name":"A"}]', 'hr-leave-types': '["特休"]', 'other-app': 'x' };
+  const storage = { length: 3, key: (i) => Object.keys(store)[i], getItem: (k) => store[k] };
+  const backup = c.collectSettingsBackup(storage);
+  assert.equal(backup.app, 'HR月結考勤檢核');
+  assert.deepEqual(Object.keys(backup.settings).sort(), ['hr-leave-types', 'hr-shifts-v2']);
+  const restored = c.readSettingsBackup(JSON.stringify({ ...backup, settings: { ...backup.settings, 'other-app': 'y', 'hr-bad': 123 } }));
+  assert.deepEqual(Object.keys(restored).sort(), ['hr-leave-types', 'hr-shifts-v2']);   // 非 hr- 與非字串的值不還原
+  assert.throws(() => c.readSettingsBackup('不是 JSON'), /JSON 格式錯誤/);
+  assert.throws(() => c.readSettingsBackup(JSON.stringify({ app: '別的系統', settings: {} })), /不是本系統/);
+  assert.throws(() => c.readSettingsBackup(JSON.stringify({ app: 'HR月結考勤檢核', settings: { other: 'x' } })), /沒有任何設定/);
 });
 
 test('export file is named after the button and the selected month', () => {

@@ -124,6 +124,10 @@
     tfoot .summary-row td { background: #eef3fb; text-align: right; }
     .anomaly-summary { padding: 10px 16px; border-top: 1px solid var(--line); background: #eef3fb; font-size: 14px; line-height: 1.8; }
     .anomaly-summary:empty { display: none; }
+    /* 人臉辨識機只有一組上下班打卡，上班2／下班2 欄位隱藏（資料仍會計入工時；表尾 colspan 已扣掉這 2 欄）。 */
+    .punch2-col { display: none; }
+    .shift-warning { flex-basis: 100%; color: #b45309; font-weight: 700; }
+    .shift-warning:empty { display: none; }
     .leave-summary { background: #f2f8ef; }
     .leave-line { padding-left: 1em; }
     .anomaly-item { display: inline-block; margin-right: 16px; }
@@ -141,6 +145,10 @@
     .rule-setting small { grid-column: 1 / -1; color: var(--muted); }
     .person-shift-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
     .person-shift-setting small { flex-basis: 100%; color: var(--muted); }
+    .leave-type-setting { display: grid; gap: 8px; margin-top: 14px; }
+    .leave-type-setting textarea { width: 100%; min-height: 150px; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: inherit; line-height: 1.5; resize: vertical; }
+    .leave-type-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .leave-type-actions small { color: var(--muted); }
     .person-shift-setting input[type="text"] { flex: 1; min-width: 160px; min-height: 36px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
     .shift-select { border: 1px solid transparent; border-radius: 5px; background: transparent; color: inherit; padding: 4px 6px; min-width: 108px; }
     .shift-select:focus { border-color: var(--blue); outline: 2px solid #c9d9f6; }
@@ -489,6 +497,8 @@
           <article class="architecture-card holiday-card"><h2>設定假日</h2><p>已內建 2026、2027 年政府辦公日曆，可手動新增 2028 年及後續年度的國定假日或颱風假。</p><div class="holiday-settings"><div class="holiday-form"><input id="holidayDateInput" type="date" aria-label="假日日期"><input id="holidayNameInput" type="text" placeholder="假日名稱"><select id="holidayTypeInput" aria-label="假日類型"><option value="national">國定假日</option><option value="typhoon">颱風假</option></select><button id="addHolidayButton" class="button" type="button">新增假日</button></div><div id="holidayList" class="holiday-list"><div class="holiday-item"><span>2026-01-01</span><strong>元旦</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="0">刪除</button></div><div class="holiday-item"><span>2026-02-16</span><strong>春節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="1">刪除</button></div><div class="holiday-item"><span>2026-02-17</span><strong>春節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="2">刪除</button></div><div class="holiday-item"><span>2026-02-18</span><strong>春節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="3">刪除</button></div><div class="holiday-item"><span>2026-02-19</span><strong>春節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="4">刪除</button></div><div class="holiday-item"><span>2026-02-20</span><strong>春節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="5">刪除</button></div><div class="holiday-item"><span>2026-02-27</span><strong>和平紀念日補假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="6">刪除</button></div><div class="holiday-item"><span>2026-04-03</span><strong>兒童節及清明節連假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="7">刪除</button></div><div class="holiday-item"><span>2026-04-06</span><strong>兒童節及清明節連假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="8">刪除</button></div><div class="holiday-item"><span>2026-05-01</span><strong>勞動節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="9">刪除</button></div><div class="holiday-item"><span>2026-06-19</span><strong>端午節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="10">刪除</button></div><div class="holiday-item"><span>2026-09-25</span><strong>中秋節及教師節連假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="11">刪除</button></div><div class="holiday-item"><span>2026-09-28</span><strong>孔子誕辰紀念日／教師節</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="12">刪除</button></div><div class="holiday-item"><span>2026-10-09</span><strong>國慶日補假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="13">刪除</button></div><div class="holiday-item"><span>2026-10-26</span><strong>臺灣光復暨金門古寧頭大捷紀念日補假</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="14">刪除</button></div><div class="holiday-item"><span>2026-12-25</span><strong>行憲紀念日</strong><span class="holiday-type">國定假日</span><button class="button" type="button" data-remove-holiday="15">刪除</button></div></div></div></article>
           <article class="architecture-card"><h2>人員班別對應</h2><p>匯入「員工編號、姓名、班別」對應表（例如人臉辨識設定.xlsx）。資料只存在這台電腦的瀏覽器，不會上傳；考勤檔若有「對應時段」欄，以考勤檔為準。</p><div class="person-shift-setting"><label class="file-label">匯入人員班別對應<input id="personShiftInput" type="file" accept=".xlsx,.xls"></label><small id="personShiftStatus"></small></div></article>
           <article class="architecture-card"><h2>不判定考勤人員</h2><p>輸入考勤號碼（多位以逗號分隔）。這些人員照常顯示打卡與請假，但不判定遲到、早退、未打卡、未滿、未出勤，也不計加班。名單只存在這台電腦的瀏覽器。</p><div class="person-shift-setting"><input id="exemptInput" type="text" placeholder="例：9001" aria-label="不判定考勤人員考勤號碼"><small id="exemptStatus"></small></div></article>
+          <article class="architecture-card"><h2>假別設定</h2><p>每行一種假別，順序就是匯出報表綠色假別欄的順序。請假明細出現清單外的假別時，會自動加在最後一欄。</p><div class="leave-type-setting"><textarea id="leaveTypesInput" rows="7" aria-label="假別清單"></textarea><div class="leave-type-actions"><button id="resetLeaveTypesButton" class="button" type="button">恢復預設假別</button><small id="leaveTypesStatus"></small></div></div></article>
+          <article class="architecture-card"><h2>設定備份</h2><p>班別、人員班別對應、假別、不判定考勤人員、自訂假日等設定都存在這台電腦的瀏覽器。建議定期匯出備份；換電腦或清除瀏覽器資料後，用備份檔還原。備份檔含員工姓名與編號，請妥善保管。</p><div class="person-shift-setting"><button id="exportSettingsButton" class="button primary" type="button">匯出設定檔</button><label class="file-label">匯入設定檔<input id="importSettingsInput" type="file" accept=".json,application/json"></label><small id="settingsBackupStatus"></small></div></article>
           <article class="architecture-card"><h2>月結規則</h2><p>設定每月加班時數的醒目提示門檻。</p><div class="rule-setting"><label for="overtimeLimit">月加班上限</label><input id="overtimeLimit" type="number" min="0" step="1" value="54"><small>超過此時數後，月加班累計與備註會以紅色標示。</small></div></article>
         </div>
         <div class="placeholder-grid">
@@ -504,6 +514,7 @@
   <!-- A 表（符合勞檢）暫時隱藏：目前客戶不使用；按鈕與程式保留，移除 hidden 即可恢復。 -->
   <button id="complianceButton" class="button hidden" type="button" disabled>符合勞檢 A 表</button>
   <small id="leaveStatus" class="import-status">尚未匯入請假明細</small>
+  <div id="shiftWarning" class="shift-warning"></div>
 </div>
       <section class="controls">
         <div class="field">
@@ -565,8 +576,8 @@
                 <th>狀態</th>
                 <th>上班1</th>
                 <th>下班1</th>
-                <th>上班2</th>
-                <th>下班2</th>
+                <th class="punch2-col">上班2</th>
+                <th class="punch2-col">下班2</th>
                 <th>合計</th>
                 <th>加班時數</th>
                 <th>1.34倍時數</th>
@@ -578,7 +589,7 @@
                 <th>備註</th>
               </tr>
             </thead>
-              <tbody id="detailBody"><tr><td colspan="17" class="empty">尚無人員資料</td></tr></tbody>
+              <tbody id="detailBody"><tr><td colspan="15" class="empty">尚無人員資料</td></tr></tbody>
               <tfoot id="detailFoot"></tfoot>
             </table>
           </div>
@@ -619,8 +630,15 @@
     const addShiftButton = document.querySelector("#addShiftButton");
     const personShiftInput = document.querySelector("#personShiftInput");
     const exemptInput = document.querySelector("#exemptInput");
+    const leaveTypesInput = document.querySelector("#leaveTypesInput");
+    const leaveTypesStatus = document.querySelector("#leaveTypesStatus");
+    const resetLeaveTypesButton = document.querySelector("#resetLeaveTypesButton");
+    const exportSettingsButton = document.querySelector("#exportSettingsButton");
+    const importSettingsInput = document.querySelector("#importSettingsInput");
+    const settingsBackupStatus = document.querySelector("#settingsBackupStatus");
     const exemptStatus = document.querySelector("#exemptStatus");
     const leaveInput = document.querySelector("#leaveInput");
+    const shiftWarning = document.querySelector("#shiftWarning");
     const leaveStatus = document.querySelector("#leaveStatus");
     const personShiftStatus = document.querySelector("#personShiftStatus");
 
@@ -668,6 +686,9 @@
     const SHIFT_STORAGE_KEY = "hr-shifts-v2";
     const PERSON_SHIFT_STORAGE_KEY = "hr-person-shifts";
     const EXEMPT_STORAGE_KEY = "hr-exempt-attendance";
+    const LEAVE_TYPES_STORAGE_KEY = "hr-leave-types";
+    // 預設假別與順序（依客戶提供的報表範本）；HR 可在基本設定自行增減、調整順序，匯出的綠色假別欄跟著變。
+    const DEFAULT_LEAVE_TYPES = ["特休", "補休", "無薪假", "颱風假", "公假", "公傷假", "事假", "家庭照顧假", "病假", "生理假", "婚假", "陪產(檢)假", "產假", "喪假"];
     const DEFAULT_OVERTIME_LIMIT = 54;
     // 休息日（週六）與休假日（週日、國定假日）出勤的工作時段，依設定表：08:00～12:00、12:30～16:30。
     // A／B／C 班在這些日子都改用這組時段計算工時（08:00 前到不計、跨 12:00～12:30 扣 30 分）；P 班不套用。
@@ -683,6 +704,7 @@
     ];
     let personShifts = loadPersonShifts();
     let exemptNos = loadExemptNos();
+    let leaveTypes = loadLeaveTypes();
     let shifts = loadShifts();
     let holidays;
 
@@ -820,6 +842,20 @@
         console.warn("人員班別對應讀取失敗", error);
         return [];
       }
+    }
+
+    function loadLeaveTypes() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(LEAVE_TYPES_STORAGE_KEY) || "null");
+        if (Array.isArray(saved)) return normalizeLeaveTypeList(saved);
+      } catch (error) {
+        console.warn("假別設定讀取失敗", error);
+      }
+      return [...DEFAULT_LEAVE_TYPES];
+    }
+
+    function normalizeLeaveTypeList(list) {
+      return [...new Set((list || []).map((type) => String(type ?? "").trim()).filter(Boolean))];
     }
 
     function loadExemptNos() {
@@ -1430,8 +1466,15 @@
         };
       }).sort(comparePeople);
 
-      const leaveTypes = sortLeaveTypes(people.flatMap((person) => Object.keys(person.leaveTotals)));
-      return { people, overtimeLimit, leaveTypes };
+      // 匯出的假別欄：設定清單全部固定列出（沒請也有欄位），薪資表才能固定對欄；
+      // 請假明細出現清單外的假別，接在最後並列入 unknownLeaveTypes 提示 HR 補進清單。
+      const unknownLeaveTypes = sortLeaveTypes(people.flatMap((person) => Object.keys(person.leaveTotals)))
+        .filter((type) => !leaveTypes.includes(type));
+      // 沒有班別對應：考勤檔沒有可辨識的對應時段、人員班別對應表也找不到 → 會用第一個班別計算，提示 HR。
+      const unmappedPeople = people.filter((person) => !person.exempt
+        && !person.rows.some((row) => normalizeImportedShift(row.shiftName))
+        && !findPersonShiftName(person));
+      return { people, overtimeLimit, leaveTypes: [...leaveTypes, ...unknownLeaveTypes], unknownLeaveTypes, unmappedPeople };
     }
 
     const NO_SHOW_LABEL = "未出勤（請假／曠職待確認）";
@@ -1599,10 +1642,9 @@
         inner + Math.max(0, Math.min(segEnd, to, end) - Math.max(segStart, from, start)), 0), 0);
     }
 
-    const LEAVE_TYPE_ORDER = ["特休", "病假", "事假", "公假", "喪假", "婚假", "產假", "陪產假", "生理假", "家庭照顧假", "補休"];
-
+    // 依基本設定的假別順序排序；不在清單裡的假別排在最後（依名稱）。
     function sortLeaveTypes(types) {
-      const rank = (type) => { const index = LEAVE_TYPE_ORDER.indexOf(type); return index === -1 ? LEAVE_TYPE_ORDER.length : index; };
+      const rank = (type) => { const index = leaveTypes.indexOf(type); return index === -1 ? leaveTypes.length : index; };
       return [...new Set(types)].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "zh-Hant"));
     }
 
@@ -1685,6 +1727,11 @@
       }
 
       const report = getReport();
+      shiftWarning.textContent = report.unmappedPeople.length
+        ? `注意：以下 ${report.unmappedPeople.length} 人沒有班別對應，暫以「${getAvailableShifts()[0]?.name || ""}」班計算：`
+          + report.unmappedPeople.map((person) => `${person.name}（${person.attendanceNo || person.employeeNo || "-"}）`).join("、")
+          + "。請到基本設定匯入人員班別對應表，或確認考勤檔的「對應時段」。"
+        : "";
       const term = searchInput.value.trim().toLowerCase();
       const people = report.people.filter((person) => {
         const text = `${person.name} ${person.employeeNo} ${person.attendanceNo}`.toLowerCase();
@@ -1728,7 +1775,7 @@
 
     function renderDetail(person, overtimeLimit) {
       if (!person) {
-        detailBody.innerHTML = `<tr><td colspan="17" class="empty">尚無人員資料</td></tr>`;
+        detailBody.innerHTML = `<tr><td colspan="15" class="empty">尚無人員資料</td></tr>`;
         detailFoot.innerHTML = "";
         anomalySummary.innerHTML = "";
         leaveSummary.innerHTML = "";
@@ -1764,8 +1811,8 @@
             <td class="shift-cell"><select class="shift-select" data-date="${formatDate(day.date)}" data-shift="${escapeHtml(day.shift?.name || "")}" aria-label="班別"></select></td><td class="status-cell"><span class="badge ${statusClass}">${status}</span></td>
             <td>${escapeHtml(day.start1 || "")}</td>
             <td>${escapeHtml(day.end1 || "")}</td>
-            <td>${escapeHtml(day.start2 || "")}</td>
-            <td>${escapeHtml(day.end2 || "")}</td>
+            <td class="punch2-col">${escapeHtml(day.start2 || "")}</td>
+            <td class="punch2-col">${escapeHtml(day.end2 || "")}</td>
             <td class="hours">${formatDayTotalHours(day)}</td>
             <td class="overtime-cell">${day.overtimeHours ? formatHours(day.overtimeHours) : ""}</td>
             ${tierCell(day.overtimeTiers?.x134)}
@@ -1780,8 +1827,8 @@
       }).join("");
       const tiers = person.overtimeTierTotals;
       detailFoot.innerHTML = `
-        <tr class="summary-row"><td colspan="9"><strong>原加班時數合計</strong></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(tiers.x134)}</strong></td><td><strong>${formatHours(tiers.x167)}</strong></td><td><strong>${formatHours(tiers.x1)}</strong></td><td></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(person.overtimeLimitTotal)}</strong></td><td></td></tr>
-        <tr class="summary-row"><td colspan="13"><strong>加班倍數後合計</strong></td><td><strong>${formatHours(person.overtimeMultipliedTotal)}</strong></td><td colspan="3"></td></tr>`;
+        <tr class="summary-row"><td colspan="7"><strong>原加班時數合計</strong></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(tiers.x134)}</strong></td><td><strong>${formatHours(tiers.x167)}</strong></td><td><strong>${formatHours(tiers.x1)}</strong></td><td></td><td><strong>${formatHours(person.overtimeTotal)}</strong></td><td><strong>${formatHours(person.overtimeLimitTotal)}</strong></td><td></td></tr>
+        <tr class="summary-row"><td colspan="11"><strong>加班倍數後合計</strong></td><td><strong>${formatHours(person.overtimeMultipliedTotal)}</strong></td><td colspan="3"></td></tr>`;
       // 異常匯總放在表格外：表格最小寬 1080px 會橫向捲動，放在表尾時窄視窗會被切掉一半。
       // 請假匯總：每種假別一行（客戶要求「分兩行」，不合併成單一請假時數）。
       const personLeaveItems = leaveItems(person.leaveTotals);
@@ -1815,6 +1862,7 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
     });
 
     function renderEmpty() {
+      shiftWarning.textContent = "";
       document.querySelector("#totalEmployees").textContent = "0";
       document.querySelector("#totalWorkDays").textContent = "0";
       document.querySelector("#totalOverLimit").textContent = "0";
@@ -1932,6 +1980,90 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
         (unknown.length ? `班別 ${unknown.join("、")} 不在班別設定中，這些人會改用第一個班別。` : "");
     }
 
+    function renderLeaveTypes() {
+      leaveTypesInput.value = leaveTypes.join("\n");
+      leaveTypesStatus.textContent = `目前共 ${leaveTypes.length} 種假別。`;
+    }
+
+    function saveLeaveTypes(list) {
+      leaveTypes = normalizeLeaveTypeList(list);
+      try {
+        localStorage.setItem(LEAVE_TYPES_STORAGE_KEY, JSON.stringify(leaveTypes));
+      } catch (error) {
+        console.warn("假別設定儲存失敗", error);
+      }
+      renderLeaveTypes();
+      render();
+    }
+
+    leaveTypesInput.addEventListener("change", () => saveLeaveTypes(leaveTypesInput.value.split(/\r?\n/)));
+    resetLeaveTypesButton.addEventListener("click", () => saveLeaveTypes(DEFAULT_LEAVE_TYPES));
+
+    // 設定備份：把瀏覽器裡所有「hr-」開頭的設定打包成一個 JSON 檔，還原時整批寫回再重新載入頁面。
+    const SETTINGS_BACKUP_APP = "HR月結考勤檢核";
+
+    function collectSettingsBackup(storage) {
+      const settings = {};
+      for (let index = 0; index < storage.length; index += 1) {
+        const key = storage.key(index);
+        if (key && key.startsWith("hr-")) settings[key] = storage.getItem(key);
+      }
+      return { app: SETTINGS_BACKUP_APP, version: 1, exportedAt: new Date().toISOString(), settings };
+    }
+
+    // 驗證備份檔內容；只接受本系統匯出的檔案，且只還原「hr-」開頭的設定，避免寫入不相干的資料。
+    function readSettingsBackup(text) {
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (error) {
+        throw new Error("檔案不是有效的設定備份（JSON 格式錯誤）");
+      }
+      if (!data || data.app !== SETTINGS_BACKUP_APP || typeof data.settings !== "object" || data.settings === null) {
+        throw new Error("這不是本系統匯出的設定備份檔");
+      }
+      const settings = {};
+      Object.entries(data.settings).forEach(([key, value]) => {
+        if (key.startsWith("hr-") && typeof value === "string") settings[key] = value;
+      });
+      if (!Object.keys(settings).length) throw new Error("備份檔裡沒有任何設定");
+      return settings;
+    }
+
+    exportSettingsButton.addEventListener("click", () => {
+      const backup = collectSettingsBackup(localStorage);
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+      const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = `考勤系統設定備份_${stamp}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
+      settingsBackupStatus.textContent = `已匯出 ${Object.keys(backup.settings).length} 項設定。`;
+    });
+
+    importSettingsInput.addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const settings = readSettingsBackup(await file.text());
+        if (!window.confirm(`匯入會覆蓋這台電腦目前的設定（共 ${Object.keys(settings).length} 項），確定要匯入嗎？`)) {
+          settingsBackupStatus.textContent = "已取消匯入。";
+          return;
+        }
+        Object.entries(settings).forEach(([key, value]) => localStorage.setItem(key, value));
+        settingsBackupStatus.textContent = "設定已還原，重新載入頁面中…";
+        window.location.reload();
+      } catch (error) {
+        settingsBackupStatus.textContent = "匯入失敗：" + error.message;
+      } finally {
+        importSettingsInput.value = "";
+      }
+    });
+
     function renderExemptStatus() {
       exemptInput.value = exemptNos.join(",");
       exemptStatus.textContent = exemptNos.length ? `目前 ${exemptNos.length} 人不判定考勤。` : "目前沒有不判定考勤的人員。";
@@ -1958,7 +2090,9 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
           return;
         }
         leaveRecords = parsed.records;
-        leaveStatus.textContent = `已匯入請假明細 ${parsed.leaveRows} 筆` + (parsed.skipped ? `（略過非請假紀錄 ${parsed.skipped} 筆，例如自由加班）` : "");
+        const newTypes = [...new Set(parsed.records.map((record) => record.type))].filter((type) => !leaveTypes.includes(type));
+        leaveStatus.textContent = `已匯入請假明細 ${parsed.leaveRows} 筆` + (parsed.skipped ? `（略過非請假紀錄 ${parsed.skipped} 筆，例如自由加班）` : "")
+          + (newTypes.length ? `。發現未設定的假別：${newTypes.join("、")}，已加在最後一欄，請到基本設定的「假別設定」加入。` : "");
         render();
       } catch (error) {
         console.warn("請假明細匯入失敗", error);
@@ -2025,7 +2159,15 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
 
     exportButton.addEventListener("click", () => {
       const report = getReport();
-      const headers = ["日期", "星期", "班別", "狀態", "班別起始", "班別結束", "上班1", "下班1", "上班2", "下班2", "合計小時", "加班時數", "1.34倍時數", "1.67倍時數", "1倍時數", "加班倍數後", "月加班累計(含休假日)", "月加班累計(不含休假日)", "備註"];
+      // 個人表欄位：合計小時之後插入綠色假別欄（依基本設定的假別順序，固定全部列出），其餘欄位用名稱找位置，
+      // 假別數量改變時合計列與欄寬會自動跟著移動。
+      const headersBeforeLeave = ["日期", "星期", "班別", "狀態", "班別起始", "班別結束", "上班1", "下班1", "上班2", "下班2", "合計小時"];
+      const headersAfterLeave = ["加班時數", "1.34倍時數", "1.67倍時數", "1倍時數", "加班倍數後", "月加班累計(含休假日)", "月加班累計(不含休假日)", "備註"];
+      const headers = [...headersBeforeLeave, ...report.leaveTypes, ...headersAfterLeave];
+      const leaveStart = headersBeforeLeave.length;
+      const leaveEnd = leaveStart + report.leaveTypes.length;
+      const columnOf = (title) => headers.indexOf(title);
+      const isLeaveColumn = (columnIndex) => columnIndex >= leaveStart && columnIndex < leaveEnd;
       
       const headerStyle = {
         font: { bold: true, color: { rgb: "FFFFFF" } },
@@ -2054,6 +2196,9 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
         font: { color: { rgb: "2E7D32" }, bold: true },
         fill: { fgColor: { rgb: "EAF6EC" } }
       };
+      // 假別欄綠底（與客戶範本相同的 00B050），標題白色粗體。
+      const leaveHeaderStyle = { ...headerStyle, fill: { fgColor: { rgb: "00B050" } } };
+      const leaveCellStyle = { ...normalStyle, alignment: { horizontal: "center", vertical: "center" }, fill: { fgColor: { rgb: "00B050" } } };
       const workbook = XLSX.utils.book_new();
       const usedSheetNames = new Set();
 
@@ -2073,7 +2218,10 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
       Object.keys(overviewSheet).forEach((address) => {
         if (address[0] === "!") return;
         const cell = XLSX.utils.decode_cell(address);
-        overviewSheet[address].s = cell.r === 0 ? infoStyle : cell.r === 1 ? headerStyle : normalStyle;
+        const overviewLeaveColumn = cell.c >= overviewHeaders.length - report.leaveTypes.length;
+        overviewSheet[address].s = cell.r === 0 ? infoStyle
+          : cell.r === 1 ? (overviewLeaveColumn ? leaveHeaderStyle : headerStyle)
+          : overviewLeaveColumn ? leaveCellStyle : normalStyle;
       });
       overviewSheet["!cols"] = overviewHeaders.map((title, index) => ({ wch: index === 2 ? 14 : Math.max(10, title.length * 2) }));
       overviewSheet["!freeze"] = { xSplit: 0, ySplit: 2 };
@@ -2106,6 +2254,7 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
             day.start2 || "",
             day.end2 || "",
             formatDayTotalHours(day),
+            ...report.leaveTypes.map((type) => hoursText(day.leaveByType?.[type])),
             hoursText(day.overtimeHours),
             hoursText(day.overtimeTiers?.x134),
             hoursText(day.overtimeTiers?.x167),
@@ -2129,8 +2278,7 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
           }));
         });
 
-        // 每位員工下方的合計列（欄位索引對應 headers）：
-        // 原加班時數合計 → 11 加班時數、12 1.34 倍、13 1.67 倍、14 1 倍、16／17 兩種月加班累計；加班倍數後合計 → 15。
+        // 每位員工下方的合計列：用欄名找位置（假別欄數量會變）。原加班時數合計列同時放各假別的月合計（綠色欄）。
         const summaryStyle = { ...normalStyle, font: { bold: true }, fill: { fgColor: { rgb: "EEF3FB" } } };
         const summaryRow = (label, values) => {
           const row = new Array(headers.length).fill("");
@@ -2139,11 +2287,20 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
           rows.push(row);
           styles.push(headers.map(() => summaryStyle));
         };
-        summaryRow("原加班時數合計", {
-          11: person.overtimeTotal, 12: person.overtimeTierTotals.x134, 13: person.overtimeTierTotals.x167,
-          14: person.overtimeTierTotals.x1, 16: person.overtimeTotal, 17: person.overtimeLimitTotal
+        const leaveTotalsByColumn = {};
+        report.leaveTypes.forEach((type, index) => {
+          if (person.leaveTotals[type]) leaveTotalsByColumn[leaveStart + index] = person.leaveTotals[type];
         });
-        summaryRow("加班倍數後合計", { 15: person.overtimeMultipliedTotal });
+        summaryRow("原加班時數合計", {
+          [columnOf("加班時數")]: person.overtimeTotal,
+          [columnOf("1.34倍時數")]: person.overtimeTierTotals.x134,
+          [columnOf("1.67倍時數")]: person.overtimeTierTotals.x167,
+          [columnOf("1倍時數")]: person.overtimeTierTotals.x1,
+          [columnOf("月加班累計(含休假日)")]: person.overtimeTotal,
+          [columnOf("月加班累計(不含休假日)")]: person.overtimeLimitTotal,
+          ...leaveTotalsByColumn
+        });
+        summaryRow("加班倍數後合計", { [columnOf("加班倍數後")]: person.overtimeMultipliedTotal });
         // 異常匯總：標籤放第 0 欄、內容放第 2 欄（「班別」欄較寬，相鄰欄空白時文字可完整顯示）。
         const anomalyTitle = new Array(headers.length).fill("");
         anomalyTitle[0] = "異常匯總";
@@ -2171,10 +2328,14 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
         });
 
         const worksheet = XLSX.utils.aoa_to_sheet(rows);
+        // 假別欄整欄綠底：每一列都用空字串 "" 填滿（不是 undefined），aoa_to_sheet 才會建立空白儲存格讓樣式套得上；
+        // 若改成用 undefined／null 留空，那些格子不會存在，綠底就會斷成一格一格。
         Object.keys(worksheet).forEach((address) => {
           if (address[0] === "!") return;
           const cell = XLSX.utils.decode_cell(address);
-          worksheet[address].s = styles[cell.r]?.[cell.c] || normalStyle;
+          worksheet[address].s = cell.r >= 1 && isLeaveColumn(cell.c)
+            ? (cell.r === 1 ? leaveHeaderStyle : leaveCellStyle)
+            : styles[cell.r]?.[cell.c] || normalStyle;
         });
         worksheet["!merges"] = [
           { s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
@@ -2183,12 +2344,12 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
           { s: { r: 0, c: 6 }, e: { r: 0, c: 7 } }
         ];
 
-        worksheet["!cols"] = [
-          { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 10 },
-          { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 },
-          { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 11 }, { wch: 11 },
-          { wch: 12 }, { wch: 20 }, { wch: 22 }, { wch: 28 }
-        ];
+        // 上班2／下班2 設為隱藏（不是刪除），Excel 裡選取相鄰欄按右鍵「取消隱藏」即可顯示。
+        const columnWidths = { 日期: 12, 星期: 8, 班別: 12, 加班時數: 10, "1.34倍時數": 11, "1.67倍時數": 11, 加班倍數後: 12, "月加班累計(含休假日)": 20, "月加班累計(不含休假日)": 22, 備註: 28 };
+        worksheet["!cols"] = headers.map((title) => ({
+          wch: columnWidths[title] || 10,
+          ...(title === "上班2" || title === "下班2" ? { hidden: true } : {})
+        }));
         worksheet["!rows"] = [{ hpt: infoRowHeight }, { hpt: 22 }];
         worksheet["!freeze"] = { xSplit: 0, ySplit: 2 };
 
@@ -2402,6 +2563,7 @@ detailBody.querySelectorAll(".shift-select").forEach((select) => {
 
     renderPersonShiftStatus();
     renderExemptStatus();
+    renderLeaveTypes();
     renderEmpty();
     showView("importView");
   </script>
