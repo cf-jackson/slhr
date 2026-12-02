@@ -135,11 +135,11 @@ test('import mapping drives shifts, overtime multiplier and both export shift co
   assert.equal(b[`1:${totalCol + 1}`].v, '特休');
   assert.equal(b[`1:${totalCol + 14}`].v, '喪假');
   assert.equal(b[`1:${totalCol + 15}`].v, '加班時數');
-  assert.deepEqual(cells(b, 2, ['加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '加班倍數後']), ['2', '2', '', '', '2.68']);
+  assert.deepEqual(cells(b, 2, ['加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '加班倍數後']), [2, 2, '', '', 2.68]);
   assert.equal(b['32:0'].v, '原加班時數合計');
-  assert.deepEqual(cells(b, 32, ['加班時數', '1.34倍時數']), ['2', '2']);
+  assert.deepEqual(cells(b, 32, ['加班時數', '1.34倍時數']), [2, 2]);
   assert.equal(b['33:0'].v, '加班倍數後合計');
-  assert.deepEqual(cells(b, 33, ['加班倍數後']), ['2.68']);
+  assert.deepEqual(cells(b, 33, ['加班倍數後']), [2.68]);
 });
 
 test('re-import replaces affected month overrides but permits later manual changes', () => {
@@ -572,14 +572,14 @@ test('monthly overtime keeps two totals; the limit uses the one without rest hol
   const [overview, sheet] = exports[0].sheets;
   assert.deepEqual([12, 13, 14, 15, 16, 17].map((col) => overview[`1:${col}`].v),
     ['原加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '加班倍數後', '月加班(不含休假日)']);
-  assert.deepEqual([12, 13, 14, 15, 16, 17].map((col) => overview[`2:${col}`].v), ['66', '28', '30', '8', '95.62', '58']);
+  assert.deepEqual([12, 13, 14, 15, 16, 17].map((col) => overview[`2:${col}`].v), [66, 28, 30, 8, 95.62, 58]);
   // 個人表：9/6 週日（第 7 列）1 倍 8 小時；9/19 週六（第 20 列）超過上限的備註
   const overtimeTitles = ['加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '加班倍數後', '月加班累計(含休假日)', '月加班累計(不含休假日)'];
-  assert.deepEqual(cells(sheet, 7, overtimeTitles), ['8', '', '', '8', '8', '24', '16']);
+  assert.deepEqual(cells(sheet, 7, overtimeTitles), [8, '', '', 8, 8, 24, 16]);
   assert.match(cells(sheet, 20, ['備註'])[0], /月加班已超過上限/);
   assert.doesNotMatch(cells(sheet, 18, ['備註'])[0], /月加班已超過上限/);   // 9/17：含休假日已 58，但不含才 50
-  assert.deepEqual(cells(sheet, 32, ['加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '月加班累計(含休假日)', '月加班累計(不含休假日)']), ['66', '28', '30', '8', '66', '58']);
-  assert.deepEqual(cells(sheet, 33, ['加班倍數後']), ['95.62']);
+  assert.deepEqual(cells(sheet, 32, ['加班時數', '1.34倍時數', '1.67倍時數', '1倍時數', '月加班累計(含休假日)', '月加班累計(不含休假日)']), [66, 28, 30, 8, 66, 58]);
+  assert.deepEqual(cells(sheet, 33, ['加班倍數後']), [95.62]);
   callbacks.A();                                                            // 隱藏的 A 表仍可產出
 });
 
@@ -734,18 +734,18 @@ test('leave summary is listed one type per line on screen data and in both expor
   // 總表：既有 18 欄之後，固定 14 個假別欄（依設定順序）
   assert.equal(overview['1:18'].v, '特休(小時)');
   assert.equal(overview['1:19'].v, '補休(小時)');
-  assert.deepEqual(cells(overview, 2, ['特休(小時)', '補休(小時)', '病假(小時)']), ['8', '', '4']);
+  assert.deepEqual(cells(overview, 2, ['特休(小時)', '補休(小時)', '病假(小時)']), [8, '', 4]);
   // 個人表：綠色假別欄每天的時數，以及「原加班時數合計」列的假別月合計
-  assert.deepEqual(cells(sheet, 2, ['特休', '病假']), ['4', '']);     // 9/1 上午特休 4 小時
-  assert.deepEqual(cells(sheet, 3, ['特休', '病假']), ['', '4']);     // 9/2 下午病假 4 小時
-  assert.deepEqual(cells(sheet, 32, ['特休', '病假', '補休']), ['8', '4', '']);
+  assert.deepEqual(cells(sheet, 2, ['特休', '病假']), [4, '']);     // 9/1 上午特休 4 小時
+  assert.deepEqual(cells(sheet, 3, ['特休', '病假']), ['', 4]);     // 9/2 下午病假 4 小時
+  assert.deepEqual(cells(sheet, 32, ['特休', '病假', '補休']), [8, 4, '']);   // 沒請的假別合計留空白
   // 個人表：30 天（2～31）→ 加班合計（32、33）→ 異常匯總（34～40）→ 請假匯總標題（41）→ 每種假別一列
   assert.equal(sheet['41:0'].v, '請假匯總');
   assert.deepEqual([sheet['42:0'].v, sheet['42:2'].v], ['特休', '8 小時']);
   assert.deepEqual([sheet['43:0'].v, sheet['43:2'].v], ['病假', '4 小時']);
 });
 
-test('export: punch-2 columns are hidden (not deleted) and every leave cell is green', () => {
+test('export: punch-2 columns are hidden; leave columns use the same format as other columns; hours are numbers', () => {
   const { context: c, callbacks, exports } = harness();
   c.leaveRecords = [leave(1, '特休', '08:30', '12:30')];
   load(c, [input(1, 'A', '13:30', '17:30'), input(2, 'A')]);
@@ -757,12 +757,16 @@ test('export: punch-2 columns are hidden (not deleted) and every leave cell is g
   assert.equal(sheet['!cols'][end2].hidden, true);
   assert.notEqual(sheet['!cols'][colOf(sheet, '上班1')].hidden, true);
   const leaveCol = colOf(sheet, '特休');
-  const lastLeaveCol = colOf(sheet, '喪假');
-  // 標題、有值的格子、空白格子、合計列、異常匯總列都要綠底
-  [1, 2, 3, 32, 36].forEach((row) => {
-    [leaveCol, lastLeaveCol].forEach((col) => assert.equal(sheet[`${row}:${col}`]?.s?.fill?.fgColor?.rgb, '00B050', `第 ${row} 列第 ${col} 欄`));
+  const totalCol = colOf(sheet, '合計小時');
+  // 假別欄不另外上色：標題、平日、週末（9/5 第 6 列灰底）、合計列都和前面的「合計小時」欄同一個樣式
+  [1, 2, 6, 32].forEach((row) => {
+    assert.deepEqual(sheet[`${row}:${leaveCol}`].s, sheet[`${row}:${totalCol}`].s, `第 ${row} 列`);
   });
-  assert.notEqual(sheet[`2:${colOf(sheet, '加班時數')}`].s?.fill?.fgColor?.rgb, '00B050');   // 非假別欄不是綠色
+  assert.notEqual(sheet[`1:${leaveCol}`].s?.fill?.fgColor?.rgb, '00B050');
+  // 時數是數值（不是文字），Excel 才能直接加總
+  assert.equal(typeof sheet[`2:${leaveCol}`].v, 'number');
+  assert.equal(typeof sheet[`2:${totalCol}`].v, 'number');
+  assert.equal(typeof sheet[`32:${leaveCol}`].v, 'number');
 });
 
 test('leave type list is configurable; types outside the list are appended and reported', () => {
@@ -777,7 +781,7 @@ test('leave type list is configurable; types outside the list are appended and r
   const sheet = exports[0].sheets[1];
   const totalCol = colOf(sheet, '合計小時');
   assert.deepEqual([1, 2, 3, 4].map((offset) => sheet[`1:${totalCol + offset}`].v), ['病假', '特休', '天災假', '加班時數']);
-  assert.deepEqual(cells(sheet, 32, ['特休', '天災假']), ['4', '4']);
+  assert.deepEqual(cells(sheet, 32, ['特休', '天災假']), [4, 4]);
   assert.deepEqual(Array.from(c.normalizeLeaveTypeList([' 特休 ', '', '病假', '特休'])), ['特休', '病假']);
 });
 
