@@ -58,4 +58,4 @@ https://cf-jackson.github.io/slhr/
 
 ## 注意事項
 
-目前網頁使用線上 Excel 套件，電腦需要能連網載入套件後，才能匯入與匯出 Excel。
+Excel 匯入匯出套件（xlsx-js-style 1.2.0，Apache-2.0 授權）已放在 `vendor/xlsx-js-style-1.2.0/`，不需連網即可使用；部署時請連同 `vendor` 資料夾一起放上。若只放 `index.html`，網頁會自動改從 CDN 載入同一版本（此時需要連網）。

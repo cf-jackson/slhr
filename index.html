@@ -3,7 +3,10 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HR 月結考勤檢核</title>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <!-- Excel 套件放在專案內（vendor 資料夾），不依賴外部網路；與 CDN 上的 xlsx-js-style@1.2.0 為同一檔案（SHA-256 相同）。
+       萬一本機檔案沒載入（例如只複製 index.html 去部署，像 Dockerfile 只複製 index.html），改從 CDN 載入同一版本。 -->
+  <script src="vendor/xlsx-js-style-1.2.0/xlsx.bundle.js"></script>
+  <script id="xlsx-fallback">window.XLSX || document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"><\/script>');</script>
   <style>
     :root {
       color-scheme: light;
